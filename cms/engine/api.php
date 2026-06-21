@@ -2,11 +2,11 @@
 // Included by index.php for /api/* after auth. $BASE, $renderer, $path, $method
 // are in scope. Each handler exits; falling through returns 404 (handled by caller).
 
-// GET /api/blocks — list available block templates.
+// GET /api/blocks — available blocks with role metadata (content/inline/group).
 if ($path === '/api/blocks' && $method === 'GET') {
     $blocks = [];
     foreach (bcms_block_names($BASE) as $name) {
-        $blocks[] = ['name' => $name, 'label' => ucwords(str_replace('-', ' ', $name))];
+        $blocks[] = bcms_block_meta($BASE, $name);
     }
     bcms_json($blocks);
 }
@@ -14,7 +14,7 @@ if ($path === '/api/blocks' && $method === 'GET') {
 // GET /api/block?name=hero — render a fresh default instance.
 if ($path === '/api/block' && $method === 'GET') {
     $name = (string)($_GET['name'] ?? '');
-    if (!bcms_valid_slug($name)) {
+    if (!bcms_valid_block_ref($name)) {
         bcms_json(['error' => 'bad name'], 400);
     }
     $file = bcms_block_file($BASE, $name);
@@ -50,14 +50,7 @@ if ($path === '/api/save' && $method === 'POST') {
         bcms_json(['error' => 'bad layout'], 400);
     }
 
-    $blocks = [];
-    foreach ($in['blocks'] as $b) {
-        $name = is_array($b) ? (string)($b['block'] ?? '') : '';
-        if (!bcms_valid_slug($name) || !is_file(bcms_block_file($BASE, $name))) {
-            bcms_json(['error' => 'bad block: ' . $name], 400);
-        }
-        $blocks[] = ['block' => $name, 'data' => (isset($b['data']) && is_array($b['data'])) ? $b['data'] : []];
-    }
+    $blocks = bcms_sanitize_blocks($BASE, $in['blocks']);
 
     $meta = [];
     if (isset($in['meta']) && is_array($in['meta'])) {
