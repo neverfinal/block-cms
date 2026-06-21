@@ -151,6 +151,8 @@ import Link from '@tiptap/extension-link';
       ]);
       // The options button only applies to blocks whose template declares @options.
       this.optionsBtn = this.blockBar.querySelector('[data-act="settings"]');
+      // The tag shows the active block's type (updated per block in reposition).
+      this.blockTag = this.blockBar.querySelector('.tag');
       this.itemBar = this.buildToolbar('item', '', [
         ['arrow-up', 'Up', () => this.move(this.activeItem, -1, '.bcms-item')],
         ['arrow-down', 'Down', () => this.move(this.activeItem, 1, '.bcms-item')],
@@ -505,9 +507,39 @@ import Link from '@tiptap/extension-link';
       var sl = el.closest('[data-slot]');
       if (sl) this.activeSlot = sl;
       else if (!(block && this.activeSlot && block.contains(this.activeSlot))) this.activeSlot = null;
+      // Sticky-to-descendant while reaching for a nested block's floating toolbar:
+      // the toolbar sits above the block, so moving up to it crosses the parent. If
+      // the cursor left the active (deeper) block onto one of its ancestors but is
+      // still in the corridor up to the toolbar, keep the deeper block selected so a
+      // delete/move hits it, not the parent.
+      if (block && this.activeBlock && block !== this.activeBlock &&
+          block.contains(this.activeBlock) && document.contains(this.activeBlock) &&
+          this.blockBar.classList.contains('show') && this.inBarReach()) {
+        block = this.activeBlock;
+        item = this.activeItem;
+      }
       if (!block) { this.scheduleClear(); return; }
       if (this.clearTimer) { clearTimeout(this.clearTimer); this.clearTimer = 0; }
       this.setActive(block, item);
+    }
+
+    // Is the pointer in the corridor between the active block and its floating
+    // toolbar (the area you cross when reaching up to click a toolbar button)?
+    inBarReach() {
+      var ab = this.activeBlock;
+      if (!ab || !document.contains(ab)) return false;
+      var br = this.blockBar.getBoundingClientRect();
+      var ar = ab.getBoundingClientRect();
+      var x = this._mx, y = this._my;
+      return x >= br.left - 8 && x <= br.right + 8 && y >= br.top - 4 && y <= ar.top + 8;
+    }
+
+    // A block's display name from its ref: last path segment, de-slugged, title-cased
+    // ('image-text' -> 'Image Text', 'content/headline' -> 'Headline').
+    blockLabel(ref) {
+      ref = ref || 'block';
+      var last = ref.indexOf('/') >= 0 ? ref.slice(ref.lastIndexOf('/') + 1) : ref;
+      return last.replace(/-/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
     }
 
     scheduleClear() {
@@ -530,6 +562,7 @@ import Link from '@tiptap/extension-link';
       if (block && document.contains(block)) {
         place(this.blockBar, block.getBoundingClientRect());
         this.blockBar.classList.add('show');
+        if (this.blockTag) this.blockTag.textContent = this.blockLabel(block.getAttribute('data-block'));
         if (this.optionsBtn) this.optionsBtn.style.display = (this.readBlockOptions(block) || []).length ? '' : 'none';
         if (!item) { this.outline(block.getBoundingClientRect(), 'block'); }
       } else {
