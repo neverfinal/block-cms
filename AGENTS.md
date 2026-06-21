@@ -59,9 +59,16 @@ template). You never write those markers yourself.
 | `@image($photo)` | an `<img>` | click to upload or swap, with alt text |
 | `@link($label, $url)` | an `<a href>` | text + URL |
 | `@foreach ($items as $item) ... @endforeach` | a repeatable region | add / remove / reorder items |
+| `@slot($body)` | a droppable region holding nested blocks | drop / remove / reorder child blocks |
 
 Other directives:
 
+- `@inline` marks a **flat** block (`blocks/<name>.blade.php`) as usable nested
+  inside a slot, in addition to top-level. It is stripped at compile and emits
+  nothing.
+- `@slot($body, ['headline','content/*'])` restricts what a slot accepts to the
+  listed block names and/or `group/*` globs; an unrestricted `@slot($body)`
+  accepts any inline-capable block. See "Nested blocks (slots)" below.
 - `@defaults([...])` declares the default content for a fresh instance. It must
   be a plain PHP array literal. It is used when the block is first added from the
   picker.
@@ -133,6 +140,25 @@ around the `@foreach`, and that the colors are the block's own choice.
 
 The starter set in `blocks/` (header, hero, image-text, text, image, footer) are
 good models. Copy one, rename it, restyle it.
+
+## Nested blocks (slots)
+
+A block can host other blocks. Declare a region with `@slot($body)`; its children
+are stored in the block's data under that key as `[{block,data},…]` and render
+recursively. Restrict what a slot accepts with a whitelist of block names and/or
+`group/*` globs: `@slot($body, ['headline','content/*'])`. An unrestricted slot
+accepts any inline-capable block.
+
+A block becomes usable *inside* a slot in one of two ways:
+
+- Put it in a **group subfolder**: `blocks/<group>/<name>.blade.php`, referenced as
+  `group/name`. Group blocks are inline-only (never shown in the top-level picker).
+- Or add `@inline` to a **flat** block so it works both top-level and nested.
+
+Rules:
+- A slot name must not collide with a field or loop key in the same block.
+- Block refs are `name` or one `group/name` segment (lowercase slug chars).
+- Nesting is capped at depth 10.
 
 ## Creating a layout (template)
 
@@ -245,6 +271,9 @@ them all at once).
 - **Do not put editor UI in your content.** The editor injects all of its own UI
   into a shadow DOM and strips its scaffolding on save, so saved pages stay clean.
 - **Keep loop bodies referencing only the item variable.** No nested loops in v1.
+- **Slot folders are groups, not slot bindings.** `blocks/<group>/` organizes
+  inline blocks you reference in a slot's whitelist (`group/*`). The folder name
+  is a free-chosen group, independent of any slot's name.
 - **Slugs and path segments** are lowercase `a-z`, `0-9`, and `-` only.
 
 ## Quick start
