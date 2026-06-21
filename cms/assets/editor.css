@@ -163,7 +163,8 @@ button {
 
 /* ---- floaters: menus, popovers, rich-text bar ------------------------- */
 .floater {
-  position: fixed; background: var(--panel); border-radius: 13px; padding: 8px;
+  position: fixed; z-index: 2147483647;   /* menus/popovers sit above the slot add-area */
+  background: var(--panel); border-radius: 13px; padding: 8px;
   pointer-events: auto; box-shadow: 0 16px 40px rgba(0, 0, 0, .4);
 }
 .menu { display: flex; flex-direction: column; gap: 2px; min-width: 214px; max-height: 64vh; overflow: auto; }
@@ -203,6 +204,7 @@ button {
 .emptydrop__hint { font-size: 13px; opacity: .6; }
 
 .slotadd { position: fixed; z-index: 2147483640; box-sizing: border-box;
+  pointer-events: auto;            /* opt back in: the host layer is click-through */
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 46px; padding: 8px 12px; font: 600 13px/1 system-ui, sans-serif;
   color: var(--accent, #6E93C9); background: rgba(110,147,201,.06);
@@ -218,7 +220,7 @@ button {
 
 /* ---- modal dialog ----------------------------------------------------- */
 .backdrop {
-  position: fixed; inset: 0; pointer-events: auto;
+  position: fixed; inset: 0; z-index: 2147483647; pointer-events: auto;
   background: color-mix(in srgb, var(--c-dark) 60%, rgba(0, 0, 0, .55));
   display: grid; place-items: center; padding: 24px;
   opacity: 0; transition: opacity .14s ease;
