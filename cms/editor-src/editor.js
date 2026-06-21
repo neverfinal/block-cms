@@ -146,7 +146,7 @@ import Link from '@tiptap/extension-link';
         ['arrow-up', 'Move up', () => this.move(this.activeBlock, -1)],
         ['arrow-down', 'Move down', () => this.move(this.activeBlock, 1)],
         ['settings', 'Block options', () => this.openBlockSettings(this.activeBlock)],
-        ['add', 'Add block after', (b) => this.openBlockPicker(b, this.activeBlock)],
+        ['add', 'Add block after', (b) => this.addAfterActive(b)],
         ['delete', 'Delete block', (b) => this.confirmPopover(b, 'Delete this block?', () => this.removeNode(this.activeBlock))],
       ]);
       // The options button only applies to blocks whose template declares @options.
@@ -170,6 +170,17 @@ import Link from '@tiptap/extension-link';
       this.emptyDrop.style.display = 'none';
       this.emptyDrop.addEventListener('click', () => this.openBlockPicker(this.emptyDrop, null));
       this.root.appendChild(this.emptyDrop);
+
+      // Floating "add block" control for the hovered slot (a dashed dropzone when
+      // the slot is empty, a compact button when it has children). Shadow-DOM only.
+      this.slotAdd = h('div', { class: 'slotadd bcms-keep' });
+      this.slotAdd.appendChild(icon('add', 18));
+      this.slotAdd.appendChild(h('span', { class: 'slotadd__label' }, 'Add block'));
+      this.slotAdd.style.display = 'none';
+      this.slotAdd.addEventListener('click', () => {
+        if (this.activeSlot) this.openSlotPicker(this.activeSlot, null);
+      });
+      this.root.appendChild(this.slotAdd);
     }
 
     // ---- unsaved-changes tracking ----------------------------------------
@@ -488,6 +499,8 @@ import Link from '@tiptap/extension-link';
       var block = el.closest('[data-block]');
       var item = el.closest('.bcms-item');
       if (item && !(item.parentElement && item.parentElement.matches('[data-loop]'))) item = null;
+      var sl = el.closest('[data-slot]');
+      this.activeSlot = sl || null;
       if (!block) { this.scheduleClear(); return; }
       if (this.clearTimer) { clearTimeout(this.clearTimer); this.clearTimer = 0; }
       this.setActive(block, item);
@@ -502,6 +515,7 @@ import Link from '@tiptap/extension-link';
     }
 
     setActive(block, item) {
+      if (block === null) this.activeSlot = null;
       this.activeBlock = block;
       this.activeItem = item;
       this.reposition();
@@ -523,6 +537,26 @@ import Link from '@tiptap/extension-link';
         this.outline(item.getBoundingClientRect(), 'item');
       } else {
         this.itemBar.classList.remove('show');
+      }
+      if (this.slotAdd) {
+        var slot = this.activeSlot;
+        if (slot && document.contains(slot)) {
+          var sr = slot.getBoundingClientRect();
+          var empty = !slot.querySelector(':scope > [data-block]');
+          this.slotAdd.classList.toggle('empty', empty);
+          this.slotAdd.style.display = 'inline-flex';
+          if (empty) {
+            this.slotAdd.style.top = Math.max(BAR_H + 16, sr.top + 8) + 'px';
+            this.slotAdd.style.left = (sr.left + 8) + 'px';
+            this.slotAdd.style.width = Math.max(120, sr.width - 16) + 'px';
+          } else {
+            this.slotAdd.style.width = '';
+            this.slotAdd.style.top = Math.max(BAR_H + 16, sr.bottom - 40) + 'px';
+            this.slotAdd.style.left = (sr.left + 8) + 'px';
+          }
+        } else {
+          this.slotAdd.style.display = 'none';
+        }
       }
       if (!block) this.hl.classList.remove('show');
       if (this.emptyDrop && this.emptyDrop.style.display !== 'none') this.placeEmpty();
@@ -1040,6 +1074,53 @@ import Link from '@tiptap/extension-link';
       }).catch(() => this.setStatus('could not load blocks'));
     }
 
+    // Block picker scoped to one slot: only inline-capable blocks the slot accepts
+    // (its data-slot-accept whitelist of names + group/* globs, or any inline block
+    // when unrestricted). Inserts the chosen block into the slot (after `after`).
+    openSlotPicker(slot, after) {
+      this.closeFloaters();
+      var name = slot.getAttribute('data-slot');
+      var acc = slot.getAttribute('data-slot-accept');
+      var accept = acc ? acc.split(',') : null;
+      this.setStatus('loading blocks…');
+      fetch('/api/blocks').then((r) => r.json()).then((list) => {
+        this.setStatus('');
+        var cands = list.filter(function (b) {
+          if (!b.inline) return false;
+          if (!accept) return true;
+          return accept.some(function (a) {
+            if (a === b.name) return true;
+            return a.slice(-2) === '/*' && b.group === a.slice(0, -2);
+          });
+        });
+        var menu = this.floater('menu');
+        menu.appendChild(h('div', { class: 'menu-head' }, 'Add to ' + name));
+        if (!cands.length) menu.appendChild(h('div', { class: 'empty' }, 'No blocks allowed here.'));
+        cands.forEach((b) => {
+          menu.appendChild(btn(b.label, () => { this.insertBlockInto(slot, b.name, after); this.closeFloaters(); }));
+        });
+        this.root.appendChild(menu);
+        placeBelowRect(menu, anchorRect(this.slotAdd && this.slotAdd.style.display !== 'none' ? this.slotAdd : slot));
+      }).catch(() => this.setStatus('could not load blocks'));
+    }
+
+    insertBlockInto(slot, name, after) {
+      this.setStatus('adding…');
+      fetch('/api/block?name=' + encodeURIComponent(name)).then((r) => r.json()).then((res) => {
+        if (!res.html) { this.setStatus(res.error || 'block not found'); return; }
+        var wrap = document.createElement('div');
+        wrap.innerHTML = res.html.trim();
+        var node = wrap.firstElementChild;
+        if (after && after.parentNode === slot) after.after(node);
+        else slot.appendChild(node);
+        this.initFields(node);
+        this.setStatus('');
+        node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        this.markDirty();
+        this.reposition();
+      });
+    }
+
     insertBlock(name, after) {
       this.setStatus('adding…');
       fetch('/api/block?name=' + encodeURIComponent(name)).then((r) => r.json()).then((res) => {
@@ -1055,6 +1136,16 @@ import Link from '@tiptap/extension-link';
         this.updateEmptyState();
         this.markDirty();
       });
+    }
+
+    // "Add after" the selected block: into its enclosing slot when nested,
+    // otherwise as a top-level block.
+    addAfterActive(anchor) {
+      var b = this.activeBlock;
+      if (!b) return;
+      var slot = b.parentElement && b.parentElement.closest('[data-slot]');
+      if (slot) this.openSlotPicker(slot, b);
+      else this.openBlockPicker(anchor, b);
     }
 
     // ---- loop items -------------------------------------------------------
