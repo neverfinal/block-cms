@@ -1,0 +1,259 @@
+# AGENTS.md
+
+Guide for authoring **user-land** content in block-cms: how to create blocks,
+where styling lives, and how to create layouts (templates) and pages (content).
+
+This file covers the parts you write by hand or with an agent. It does **not**
+cover the CMS engine, which lives in `cms/` and you should not need to touch.
+
+## The shape of a project
+
+```
+block-cms/
+  blocks/      YOU author these: reusable content blocks (devs write them)
+  layouts/     YOU author these: page templates (the html/head/body shell)
+  pages/       content as data: one page.json (+ index.html cache) per page
+  media/       uploaded files (images, etc.)
+  config.php   edit password
+  cms/         the engine. Do not edit this for content work.
+```
+
+Three things you create: **blocks**, **layouts**, and **pages**. Blocks and
+layouts are Blade-flavoured templates (`*.blade.php`) you write. Pages are
+content data (`page.json`), normally produced by authoring in the browser
+editor, not written by hand.
+
+## Where styling lives
+
+There are three separate style layers. Keep them separate.
+
+1. **Block styles live inside each block.** Every block file ships its own
+   scoped `<style>` block with its own class prefix (for example `.bc-header`).
+   A block is self-contained so it can be copied, renamed, and restyled on its
+   own. Blocks are user content and choose their **own colors and fonts**. They
+   must **not** reference the CMS chrome palette or any `--c-*` / `--panel` /
+   `--accent` variables. Those belong to the editor UI only.
+2. **Global and base styles live in the layout.** The layout `<head>` holds the
+   reset, base typography, web fonts, and any site-wide rules. It must also keep
+   the loop rule described below.
+3. **Editor chrome styles live in `cms/assets/editor.css`.** That is the editor
+   UI, rendered in a shadow DOM. It never touches your content and you never use
+   it for content styling.
+
+## Creating a block
+
+A block is one template at `blocks/<name>.blade.php`. The file name is the block name.
+The block's root element should carry `data-block="<name>"`.
+
+You write content and editable fields with a small template language. The
+compiler turns your directives into the right HTML and **adds the editor markers
+automatically** (`data-field`, `data-type`, `data-loop`, and the hidden loop
+template). You never write those markers yourself.
+
+### Editable field directives
+
+| You write | Becomes | Editable as |
+| --- | --- | --- |
+| `{{ $title }}` | escaped text in a `<span>` | plain text |
+| `@rich($body)` | a rich-text region `<div>` | bold / italic / underline / link |
+| `@image($photo)` | an `<img>` | click to upload or swap, with alt text |
+| `@link($label, $url)` | an `<a href>` | text + URL |
+| `@foreach ($items as $item) ... @endforeach` | a repeatable region | add / remove / reorder items |
+
+Other directives:
+
+- `@defaults([...])` declares the default content for a fresh instance. It must
+  be a plain PHP array literal. It is used when the block is first added from the
+  picker.
+- `{!! $raw !!}` outputs raw, unescaped HTML (rarely needed in blocks).
+- `{{-- comment --}}` is a template comment, removed at compile time.
+- Plain `<?= e($x) ?>` and `<?php ... ?>` also work for non-editable bits. `e()`
+  escapes for safe HTML output.
+
+### Loops and layout
+
+`@foreach ($nav as $item) ... @endforeach` compiles to:
+
+```
+<div class="bcms-loop" data-loop="nav">
+  <div class="bcms-item"> ...item... </div>
+  ...
+</div>
+```
+
+`.bcms-loop` is set to `display: contents` in the layout, so each `.bcms-item`
+becomes a direct child of **your** container. To lay items out in a row or grid,
+put `display:flex` or `display:grid` on the element that wraps the `@foreach`.
+
+Give each editable inside a loop item a **distinct array key**. Each field is
+named after the last `['key']` (or `$var`) in its expression. For `@link`, the
+name comes from the URL expression, so `@link($item['label'], $item['url'])` is
+one link field named `url`. The editor uses these names to copy sensible defaults
+into new items, so distinct keys matter.
+
+Loops do not nest in v1. A loop body should reference only its item variable.
+
+### Example block
+
+`blocks/feature.blade.php`:
+
+```php
+@defaults([
+  'heading' => 'Why teams choose us',
+  'items'   => [
+    ['title' => 'Fast',     'text' => 'Ships in milliseconds.'],
+    ['title' => 'Simple',   'text' => 'No database to run.'],
+    ['title' => 'Portable', 'text' => 'Plain HTML output.'],
+  ],
+])
+<section class="bc-feature" data-block="feature">
+  <style>
+    /* Scoped to this block. Its own colors, not the CMS palette. */
+    .bc-feature { padding: 64px 24px; background: #fafafa; font-family: system-ui, sans-serif; }
+    .bc-feature__h { max-width: 960px; margin: 0 auto 32px; font-size: 28px; color: #1a1a1a; }
+    .bc-feature__grid { max-width: 960px; margin: 0 auto; display: grid; gap: 24px; grid-template-columns: repeat(3, 1fr); }
+    .bc-feature__title { font-weight: 600; margin: 0 0 6px; color: #1a1a1a; }
+    .bc-feature__text { margin: 0; color: #666; }
+    @media (max-width: 720px) { .bc-feature__grid { grid-template-columns: 1fr; } }
+  </style>
+  <h2 class="bc-feature__h">{{ $heading }}</h2>
+  <div class="bc-feature__grid">
+    @foreach ($items as $item)
+      <div>
+        <p class="bc-feature__title">{{ $item['title'] }}</p>
+        <p class="bc-feature__text">{{ $item['text'] }}</p>
+      </div>
+    @endforeach
+  </div>
+</section>
+```
+
+Note where the styles are (inside the block), that the grid lives on the wrapper
+around the `@foreach`, and that the colors are the block's own choice.
+
+The starter set in `blocks/` (header, hero, image-text, text, image, footer) are
+good models. Copy one, rename it, restyle it.
+
+## Creating a layout (template)
+
+A layout is a page shell at `layouts/<name>.blade.php`. It is the `html` / `head` /
+`body`, the global styles, and the slot where blocks render.
+
+Requirements:
+
+- It must contain an element marked `data-bcms-content` wrapping `{!! $content !!}`.
+  That is where blocks live.
+- It must include `.bcms-loop { display: contents; }` in its styles, so loop
+  items flow as direct children of their containers in both the public and edit
+  views.
+- `$title` is available (the page title). Output it with `<?= e($title ?? 'Untitled') ?>`.
+
+### Example layout
+
+`layouts/default.blade.php`:
+
+```php
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><?= e($title ?? 'Untitled') ?></title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; line-height: 1.6; }
+    img { max-width: 100%; height: auto; display: block; }
+    /* Required: lets author flex/grid containers treat each .bcms-item as a direct child. */
+    .bcms-loop { display: contents; }
+  </style>
+</head>
+<body>
+  <main data-bcms-content>{!! $content !!}</main>
+</body>
+</html>
+```
+
+Most pages use `default`. Add more layouts when you need a different shell.
+
+## Creating content (pages)
+
+A page's content is stored as **data**, not as rendered HTML. There is no
+database — each page is a small JSON document.
+
+### Page structure on disk
+
+Every page is a folder containing `page.json` (the content) plus a derived
+`index.html` cache:
+
+```
+pages/page.json              ->  /
+pages/about/page.json        ->  /about
+pages/about/team/page.json   ->  /about/team
+```
+
+`page.json` is the source of truth:
+
+```json
+{ "layout": "default", "title": "About", "meta": { "description": "..." },
+  "blocks": [ { "block": "hero", "data": { "heading": "Hi", "cta_url": "/x" } } ] }
+```
+
+The engine renders it through the page's layout and each block's template on
+every request, then writes `index.html` next to it (kept fresh, used for fast
+serving and static hosting). Because rendering reads the templates live, editing
+a block template updates every page that uses it. A folder can both be a page
+(has its own `page.json`) and contain child pages. Path segments must be
+lowercase slugs (`a-z`, `0-9`, `-`).
+
+### How to create and edit content
+
+You normally do not write page HTML by hand. Author it in the browser:
+
+1. Run the dev server (see Quick start) and open the site.
+2. Log in (the password is in `config.php`).
+3. Use the page-tree sidebar (the menu button in the top bar) to create a page,
+   top-level or nested. A new page starts from the chosen layout with empty content.
+4. On an empty page, click the "Add your first block" zone. Otherwise use the
+   "Add block" button or a block's "add after" control.
+5. Edit fields in place: type text, edit rich text, click images to upload, edit
+   links, add and reorder loop items. Set page SEO and meta with the globe button.
+6. Click Save. The editor reads each block's field values off its markers and
+   writes them to `pages/<path>/page.json`; the engine re-renders the
+   `index.html` cache from that data.
+
+Sibling order in the tree is stored per folder in a small `.order` file. You do
+not edit it by hand.
+
+A page can also be created programmatically with `POST /api/page` (field `slug`,
+the path), which writes an empty `page.json`. Saving is `POST /api/save?slug=<path>`
+with a JSON body (`{ layout, title, meta, blocks }`). These exist mainly for the
+editor. Legacy pages that still have only an `index.html` keep working and are
+converted to `page.json` on first save (or run `php cms/migrate.php` to convert
+them all at once).
+
+## Rules and gotchas
+
+- **Block edits propagate.** Page content is stored as data and rendered from
+  your templates on each request, so changing a block template (or a layout)
+  updates **every** page that uses it — no rebuild, no per-page re-save. Keep a
+  block's `data-field` keys stable across edits; renaming a field key orphans the
+  values existing pages stored under the old key.
+- **Do not reference the CMS palette in blocks or layouts.** Those variables are
+  for the editor chrome only. Content chooses its own colors.
+- **Do not hand-write `data-field` / `data-type` / `data-loop` markers.** The
+  compiler adds them. Write the directives instead.
+- **Do not put editor UI in your content.** The editor injects all of its own UI
+  into a shadow DOM and strips its scaffolding on save, so saved pages stay clean.
+- **Keep loop bodies referencing only the item variable.** No nested loops in v1.
+- **Slugs and path segments** are lowercase `a-z`, `0-9`, and `-` only.
+
+## Quick start
+
+```bash
+cd block-cms
+php -S 127.0.0.1:8910 index.php
+```
+
+Open <http://127.0.0.1:8910/>, log in, and start authoring. If you change the
+editor source under `cms/`, rebuild it with `cd cms && npm run build`. Editing
+blocks, layouts, and pages needs no build step.

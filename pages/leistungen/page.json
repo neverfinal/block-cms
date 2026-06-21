@@ -1,0 +1,108 @@
+{
+    "layout": "default",
+    "title": "Leistungen – Workshops, Vorträge & Beratung | Sabine Vogt",
+    "meta": {
+        "description": "Workshops, Vorträge und Beratung rund um Medienkompetenz – ein Überblick über meine Angebote für Schulen, Familien und Teams."
+    },
+    "blocks": [
+        {
+            "block": "header",
+            "data": {
+                "brand": "Sabine Vogt",
+                "tagline": "Medienkompetenz & digitale Bildung",
+                "nav": [
+                    {
+                        "url": "#angebote",
+                        "label": "Angebote"
+                    },
+                    {
+                        "url": "/#ueber-mich",
+                        "label": "Über mich"
+                    },
+                    {
+                        "url": "/#stimmen",
+                        "label": "Stimmen"
+                    },
+                    {
+                        "url": "/#termine",
+                        "label": "Termine"
+                    }
+                ],
+                "cta_url": "#kontakt",
+                "cta_text": "Termin anfragen"
+            }
+        },
+        {
+            "block": "hero",
+            "data": {
+                "eyebrow": "Leistungen",
+                "heading": "Angebote für jede Zielgruppe",
+                "subtitle": "<p>Vom Workshop für die Schulklasse über den Elternabend bis zur Teamfortbildung – ich gestalte Medienkompetenz passgenau für Ihre Situation.</p>",
+                "cta1_url": "#kontakt",
+                "cta1_text": "Termin anfragen",
+                "cta2_url": "/",
+                "cta2_text": "Zur Startseite"
+            }
+        },
+        {
+            "block": "angebote",
+            "data": {
+                "eyebrow": "Formate",
+                "heading": "Meine Angebote im Überblick",
+                "intro": "Jedes Format lässt sich an Alter, Vorwissen und Ziel Ihrer Gruppe anpassen.",
+                "cards": [
+                    {
+                        "title": "Workshops",
+                        "text": "Halbe oder ganze Tage, interaktiv und altersgerecht: Cybermobbing, Datenschutz, Gaming, Social Media und der kritische Blick auf Quellen."
+                    },
+                    {
+                        "title": "Vorträge",
+                        "text": "45 bis 90 Minuten Impuls für Elternabende, Fachtage und Konferenzen – verständlich, aktuell und mit konkreten Handlungstipps."
+                    },
+                    {
+                        "title": "Hilfe & Beratung",
+                        "text": "Begleitung für Schulen und Familien: Medienkonzepte, Regeln zur Mediennutzung und Antworten auf akute Fragen."
+                    }
+                ]
+            }
+        },
+        {
+            "block": "image-text",
+            "data": {
+                "image": "/media/placeholder.svg",
+                "image_alt": "Teilnehmende in einem Workshop",
+                "heading": "Maßgeschneidert statt von der Stange",
+                "body": "<p>In einem kurzen Vorgespräch klären wir Ihre Ziele und die Ausgangslage Ihrer Gruppe. Daraus entwickle ich ein Konzept, das wirklich passt – inklusive Material, das Sie weiterverwenden können.</p>",
+                "link_url": "#kontakt",
+                "link_text": "Unverbindlich anfragen",
+                "layout": "left"
+            }
+        },
+        {
+            "block": "footer",
+            "data": {
+                "cta_heading": "Lassen Sie uns Ihr Format finden",
+                "cta_text": "Schildern Sie mir kurz Ihr Anliegen – ich melde mich mit einem passenden Vorschlag und einem Angebot.",
+                "email_url": "mailto:kontakt@sabine-vogt.de",
+                "email_label": "kontakt@sabine-vogt.de",
+                "brand": "Sabine Vogt",
+                "tagline": "Medienkompetenz & digitale Bildung",
+                "links": [
+                    {
+                        "url": "/",
+                        "label": "Startseite"
+                    },
+                    {
+                        "url": "#angebote",
+                        "label": "Angebote"
+                    },
+                    {
+                        "url": "#",
+                        "label": "Impressum"
+                    }
+                ],
+                "copyright": "Sabine Vogt. Alle Rechte vorbehalten."
+            }
+        }
+    ]
+}

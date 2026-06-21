@@ -1,0 +1,302 @@
+<?php
+// Data-driven page model. A page's content is stored as data in page.json:
+//   { layout, title, meta:{...}, blocks:[ {block, data}, ... ] }
+// The engine renders layout + blocks from that data on every request, reading the
+// templates fresh, so editing a block template propagates to every page using it.
+// index.html is a derived, always-fresh cache artifact (best-effort) so static
+// hosting keeps working. These helpers assume the path/slug helpers from app.php
+// (bcms_valid_slug, bcms_page_file, bcms_valid_path) are loaded.
+
+// pages/<path>/page.json (root: pages/page.json) — the canonical content store.
+function bcms_page_doc_file(string $base, string $path): string
+{
+    return $path === ''
+        ? $base . '/pages/page.json'
+        : $base . '/pages/' . $path . '/page.json';
+}
+
+// A path is a page when it has a page.json (data) or a legacy index.html.
+function bcms_is_page(string $base, string $slug): bool
+{
+    return is_file(bcms_page_doc_file($base, $slug)) || is_file(bcms_page_file($base, $slug));
+}
+
+// Block and layout templates are Blade-flavoured, so they live as *.blade.php
+// (the extension editors syntax-highlight). The extension lives only here.
+function bcms_block_file(string $base, string $name): string
+{
+    return $base . '/blocks/' . $name . '.blade.php';
+}
+
+function bcms_layout_file(string $base, string $name): string
+{
+    return $base . '/layouts/' . $name . '.blade.php';
+}
+
+// Available block names, sorted.
+function bcms_block_names(string $base): array
+{
+    $names = [];
+    foreach (glob($base . '/blocks/*.blade.php') ?: [] as $f) {
+        $names[] = basename($f, '.blade.php');
+    }
+    sort($names);
+    return $names;
+}
+
+function bcms_load_doc(string $base, string $slug): ?array
+{
+    $f = bcms_page_doc_file($base, $slug);
+    if (!is_file($f)) return null;
+    $d = json_decode((string)file_get_contents($f), true);
+    return is_array($d) ? $d : null;
+}
+
+function bcms_save_doc(string $base, string $slug, array $doc): bool
+{
+    $f   = bcms_page_doc_file($base, $slug);
+    $dir = dirname($f);
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) return false;
+    $tmp = $f . '.tmp';
+    $json = json_encode($doc, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($json === false || file_put_contents($tmp, $json) === false) return false;
+    return rename($tmp, $f);
+}
+
+// Render a page document to clean HTML (no editor scaffolding).
+function bcms_render_doc(Renderer $renderer, string $base, array $doc): string
+{
+    $parts = [];
+    foreach (($doc['blocks'] ?? []) as $b) {
+        $name = is_array($b) ? ($b['block'] ?? '') : '';
+        if (!bcms_valid_slug((string)$name)) continue;
+        $file = bcms_block_file($base, $name);
+        if (!is_file($file)) continue;
+        $data = (is_array($b) && isset($b['data']) && is_array($b['data'])) ? $b['data'] : [];
+        $parts[] = $renderer->render($file, $data);
+    }
+    $content = implode("\n", $parts);
+
+    $layout = (string)($doc['layout'] ?? 'default');
+    if (!bcms_valid_slug($layout)) $layout = 'default';
+    $layoutFile = bcms_layout_file($base, $layout);
+    if (!is_file($layoutFile)) $layoutFile = bcms_layout_file($base, 'default');
+
+    $html = $renderer->render($layoutFile, [
+        'title'   => (string)($doc['title'] ?? 'Untitled'),
+        'content' => $content,
+    ]);
+    $html = bcms_inject_meta($html, is_array($doc['meta'] ?? null) ? $doc['meta'] : []);
+    if (stripos($html, '<!doctype') !== 0) {
+        $html = "<!doctype html>\n" . $html;
+    }
+    return $html;
+}
+
+// Inject SEO/meta tags into <head>. Title stays a layout concern (via $title).
+function bcms_inject_meta(string $html, array $meta): string
+{
+    $tags = '';
+    foreach ($meta as $k => $v) {
+        $k = (string)$k;
+        $v = is_scalar($v) ? (string)$v : '';
+        if ($v === '' || $k === 'title') continue;
+        if ($k === 'canonical') {
+            $tags .= '<link rel="canonical" href="' . e($v) . '">';
+        } elseif (strncmp($k, 'og:', 3) === 0) {
+            $tags .= '<meta property="' . e($k) . '" content="' . e($v) . '">';
+        } else {
+            $tags .= '<meta name="' . e($k) . '" content="' . e($v) . '">';
+        }
+    }
+    if ($tags === '') return $html;
+    if (stripos($html, '</head>') !== false) {
+        return preg_replace('/<\/head>/i', $tags . '</head>', $html, 1);
+    }
+    return $tags . $html;
+}
+
+// The cached index.html is stale when missing or older than the page data, its
+// layout, or any block template it uses (so a template edit re-renders the page).
+function bcms_doc_html_stale(string $base, string $slug, array $doc): bool
+{
+    $htmlFile = bcms_page_file($base, $slug);
+    if (!is_file($htmlFile)) return true;
+    $h = filemtime($htmlFile);
+
+    $docFile = bcms_page_doc_file($base, $slug);
+    if (is_file($docFile) && filemtime($docFile) > $h) return true;
+
+    $layout = (string)($doc['layout'] ?? 'default');
+    if (!bcms_valid_slug($layout)) $layout = 'default';
+    $layoutFile = bcms_layout_file($base, $layout);
+    if (is_file($layoutFile) && filemtime($layoutFile) > $h) return true;
+
+    foreach (($doc['blocks'] ?? []) as $b) {
+        $name = is_array($b) ? ($b['block'] ?? '') : '';
+        if (!bcms_valid_slug((string)$name)) continue;
+        $f = bcms_block_file($base, $name);
+        if (is_file($f) && filemtime($f) > $h) return true;
+    }
+    return false;
+}
+
+// Best-effort write of the derived cache. Correctness never depends on this
+// succeeding (the response is served from a fresh in-memory render either way).
+function bcms_write_cache(string $base, string $slug, string $cleanHtml): void
+{
+    $f   = bcms_page_file($base, $slug);
+    $dir = dirname($f);
+    if (!is_dir($dir)) return;
+    $tmp = $f . '.' . getmypid() . '.tmp';
+    if (@file_put_contents($tmp, $cleanHtml) !== false) {
+        @rename($tmp, $f);
+    } else {
+        @unlink($tmp);
+    }
+}
+
+// ---- inverse: rendered HTML -> data (used by migration) --------------------
+
+// Field name from a template expression — mirrors Compiler::fieldName.
+function bcms_field_name(string $expr): string
+{
+    if (preg_match_all('/\[[\'"](\w+)[\'"]\]/', $expr, $m) && $m[1]) return end($m[1]);
+    if (preg_match_all('/\$(\w+)/', $expr, $m) && $m[1]) return end($m[1]);
+    return 'field';
+}
+
+// Map a block's link url-key -> text-key by scanning its @link directives. Lets
+// migration recover link text keys from legacy HTML (rendered before the compiler
+// emitted data-text-field).
+function bcms_block_link_text_keys(string $blockFile): array
+{
+    $map = [];
+    if (!is_file($blockFile)) return $map;
+    $src = (string)file_get_contents($blockFile);
+    if (preg_match_all('/@link\s*\(\s*(.+?)\s*,\s*(.+?)\s*\)/s', $src, $mm, PREG_SET_ORDER)) {
+        foreach ($mm as $m) {
+            $map[bcms_field_name(trim($m[2]))] = bcms_field_name(trim($m[1]));
+        }
+    }
+    return $map;
+}
+
+// innerHTML of a DOM node.
+function bcms_inner_html(DOMNode $el): string
+{
+    $html = '';
+    foreach ($el->childNodes as $c) {
+        $html .= $el->ownerDocument->saveHTML($c);
+    }
+    return $html;
+}
+
+// Recursively extract a block's (or loop item's) field values from rendered DOM.
+// Loops -> arrays of item objects; fields are leaves keyed by data-field. Legacy
+// fallbacks: an image alt with no data-alt-field is stored as <key>_alt; a link
+// text with no data-text-field is stored as <urlkey>__text for later schema fixup.
+function bcms_dom_extract(DOMElement $scope): array
+{
+    $out = [];
+    foreach ($scope->childNodes as $child) {
+        if (!($child instanceof DOMElement)) continue;
+        $tag = strtolower($child->tagName);
+        if ($tag === 'template') continue;            // hidden loop-item skeleton
+
+        if ($child->hasAttribute('data-loop')) {
+            $items = [];
+            foreach ($child->childNodes as $it) {
+                if (!($it instanceof DOMElement) || strtolower($it->tagName) === 'template') continue;
+                if (strpos(' ' . $it->getAttribute('class') . ' ', ' bcms-item ') === false) continue;
+                $items[] = bcms_dom_extract($it);
+            }
+            $out[$child->getAttribute('data-loop')] = $items;
+            continue;
+        }
+
+        if ($child->hasAttribute('data-type')) {
+            $type  = $child->getAttribute('data-type');
+            $field = $child->getAttribute('data-field');
+            if ($type === 'text') {
+                $out[$field] = $child->textContent;
+            } elseif ($type === 'rich') {
+                $out[$field] = bcms_inner_html($child);
+            } elseif ($type === 'image') {
+                $out[$field] = $child->getAttribute('src');
+                $alt = $child->getAttribute('alt');
+                $altField = $child->getAttribute('data-alt-field');
+                if ($altField !== '') $out[$altField] = $alt;
+                elseif ($alt !== '')  $out[$field . '_alt'] = $alt;
+            } elseif ($type === 'link') {
+                $out[$field] = $child->getAttribute('href');
+                $textField = $child->getAttribute('data-text-field');
+                if ($textField !== '') $out[$textField] = $child->textContent;
+                else                   $out[$field . '__text'] = $child->textContent;
+            }
+            continue;                                  // fields are leaves
+        }
+
+        foreach (bcms_dom_extract($child) as $k => $v) $out[$k] = $v; // passthrough container
+    }
+    return $out;
+}
+
+// Resolve legacy <urlkey>__text placeholders to their real text key via the
+// block's link schema, recursing into loop item arrays.
+function bcms_resolve_legacy_links(array $data, array $linkMap): array
+{
+    $out = [];
+    foreach ($data as $k => $v) {
+        if (is_array($v)) {
+            $out[$k] = array_map(
+                static fn($item) => is_array($item) ? bcms_resolve_legacy_links($item, $linkMap) : $item,
+                $v
+            );
+            continue;
+        }
+        if (is_string($k) && str_ends_with($k, '__text')) {
+            $urlKey = substr($k, 0, -6);
+            $textKey = $linkMap[$urlKey] ?? null;
+            if ($textKey !== null) { $out[$textKey] = $v; continue; }
+            continue; // unknown link text key — drop the placeholder
+        }
+        $out[$k] = $v;
+    }
+    return $out;
+}
+
+// Convert a rendered page's HTML into a page document (best-effort migration).
+function bcms_html_to_doc(string $base, string $html): array
+{
+    $doc = new DOMDocument();
+    libxml_use_internal_errors(true);
+    $doc->loadHTML('<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR | LIBXML_NOWARNING);
+    libxml_clear_errors();
+    $xp = new DOMXPath($doc);
+
+    $title = '';
+    if (($t = $xp->query('//title')->item(0))) $title = trim($t->textContent);
+
+    $meta = [];
+    foreach ($xp->query('//meta[@name="description"]') as $m) $meta['description'] = $m->getAttribute('content');
+    foreach ($xp->query('//meta[@name="robots"]') as $m) $meta['robots'] = $m->getAttribute('content');
+    foreach ($xp->query('//link[@rel="canonical"]') as $m) $meta['canonical'] = $m->getAttribute('href');
+    foreach ($xp->query('//meta[starts-with(@property,"og:")]') as $m) $meta[$m->getAttribute('property')] = $m->getAttribute('content');
+
+    $blocks = [];
+    $content = $xp->query('//*[@data-bcms-content]')->item(0);
+    if ($content) {
+        foreach ($content->childNodes as $child) {
+            if (!($child instanceof DOMElement) || !$child->hasAttribute('data-block')) continue;
+            $name = $child->getAttribute('data-block');
+            $data = bcms_dom_extract($child);
+            if (bcms_valid_slug($name)) {
+                $data = bcms_resolve_legacy_links($data, bcms_block_link_text_keys(bcms_block_file($base, $name)));
+            }
+            $blocks[] = ['block' => $name, 'data' => $data];
+        }
+    }
+
+    return ['layout' => 'default', 'title' => $title, 'meta' => $meta, 'blocks' => $blocks];
+}

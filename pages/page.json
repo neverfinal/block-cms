@@ -1,0 +1,110 @@
+{
+    "layout": "default",
+    "title": "Sabine Vogt – Medienkompetenz, Workshops & Vorträge",
+    "meta": {
+        "description": "Sabine Vogt bietet Workshops, Vorträge und Beratung rund um Medienkompetenz – für Schulen, Familien und Teams."
+    },
+    "blocks": [
+        {
+            "block": "header",
+            "data": {
+                "brand": "Sabine Vogt",
+                "tagline": "Medienkompetenz & digitale Bildung",
+                "nav": [
+                    { "label": "Angebote", "url": "#angebote" },
+                    { "label": "Über mich", "url": "#ueber-mich" },
+                    { "label": "Stimmen", "url": "#stimmen" },
+                    { "label": "Termine", "url": "#termine" }
+                ],
+                "cta_text": "Termin anfragen",
+                "cta_url": "#kontakt"
+            }
+        },
+        {
+            "block": "hero",
+            "data": {
+                "eyebrow": "Workshops · Vorträge · Hilfe",
+                "heading": "Medien verstehen. Souverän begleiten.",
+                "subtitle": "<p>Praxisnahe Workshops, Vorträge und persönliche Beratung rund um Medienkompetenz – für Schulen, Familien und Teams, die digitale Medien sicher und selbstbestimmt nutzen wollen.</p>",
+                "cta1_text": "Termin anfragen",
+                "cta1_url": "#kontakt",
+                "cta2_text": "Angebote ansehen",
+                "cta2_url": "#angebote"
+            }
+        },
+        {
+            "block": "angebote",
+            "data": {
+                "eyebrow": "Angebote",
+                "heading": "Wie ich Sie unterstütze",
+                "intro": "Drei Wege zu mehr Medienkompetenz – einzeln buchbar oder als aufeinander abgestimmtes Programm.",
+                "cards": [
+                    { "title": "Workshops", "text": "Interaktive Workshops für Schulklassen, Kollegien und Teams – vom sicheren Umgang mit Smartphones bis zur Erkennung von Fake News." },
+                    { "title": "Vorträge", "text": "Lebendige Vorträge und Impulse für Elternabende, Fachtage und Konferenzen, die komplexe Themen verständlich machen." },
+                    { "title": "Hilfe & Beratung", "text": "Persönliche Beratung für Eltern, Lehrkräfte und Einrichtungen – konkrete Antworten auf Ihre Fragen rund um digitale Medien." }
+                ]
+            }
+        },
+        {
+            "block": "ueber-mich",
+            "data": {
+                "image": "/media/placeholder.svg",
+                "image_alt": "Porträt von Sabine Vogt",
+                "eyebrow": "Über mich",
+                "heading": "Hallo, ich bin Sabine Vogt",
+                "body": "<p>Seit über zehn Jahren begleite ich Schulen, Familien und Teams auf dem Weg zu einem sicheren und selbstbestimmten Umgang mit digitalen Medien. Als Medienpädagogin verbinde ich fundiertes Wissen mit viel Praxis – und der Überzeugung, dass Medienkompetenz Freude machen darf.</p><p>Ob Workshop, Vortrag oder persönliche Beratung: Mir ist wichtig, dass alle mit konkreten, alltagstauglichen Ideen nach Hause gehen.</p>",
+                "points": [
+                    { "label": "Medienpädagogik" },
+                    { "label": "Jugendmedienschutz" },
+                    { "label": "Elternarbeit" },
+                    { "label": "Fake News & KI" }
+                ],
+                "link_text": "Mehr erfahren",
+                "link_url": "#kontakt"
+            }
+        },
+        {
+            "block": "stimmen",
+            "data": {
+                "eyebrow": "Stimmen",
+                "heading": "Was Teilnehmende sagen",
+                "quotes": [
+                    { "quote": "Der Workshop hat unser Kollegium spürbar bewegt – endlich konkrete Ideen statt erhobenem Zeigefinger. Sehr empfehlenswert!", "name": "Andrea Lindner", "role": "Schulleiterin, Gesamtschule Lindenhof" },
+                    { "quote": "Als Elternabend ein Volltreffer. Sabine erklärt so anschaulich, dass auch wir „digitalen Einwanderer“ alles verstanden haben.", "name": "Markus Hoffmann", "role": "Elternbeirat" },
+                    { "quote": "Die persönliche Beratung hat uns sehr geholfen, klare Regeln für die Mediennutzung zu Hause zu finden. Danke!", "name": "Familie Berger", "role": "Eltern von zwei Kindern" }
+                ]
+            }
+        },
+        {
+            "block": "termine",
+            "data": {
+                "eyebrow": "Termine",
+                "heading": "Nächste Veranstaltungen",
+                "intro": "Offene Workshops und Vorträge, zu denen Sie sich anmelden können. Sie wünschen einen Termin für Ihre Einrichtung? Sprechen Sie mich gern an.",
+                "events": [
+                    { "day": "24", "month": "Sept", "title": "Workshop: Sicher im Netz – für Schulklassen 5–7", "meta": "Stadtbibliothek Münster · 09:00–12:00 Uhr", "link_text": "Anmelden", "link_url": "#kontakt" },
+                    { "day": "08", "month": "Okt", "title": "Elternabend: Smartphone, Games & TikTok verstehen", "meta": "Online via Zoom · 19:30–21:00 Uhr", "link_text": "Anmelden", "link_url": "#kontakt" },
+                    { "day": "15", "month": "Nov", "title": "Vortrag: Fake News und KI im Schulalltag", "meta": "Fachtag Medienbildung, Köln · 14:00 Uhr", "link_text": "Anmelden", "link_url": "#kontakt" }
+                ]
+            }
+        },
+        {
+            "block": "footer",
+            "data": {
+                "cta_heading": "Bereit für mehr Medienkompetenz?",
+                "cta_text": "Erzählen Sie mir von Ihrer Schule, Ihrem Elternabend oder Ihrem Team – ich melde mich mit einem passenden Vorschlag.",
+                "email_label": "kontakt@sabine-vogt.de",
+                "email_url": "mailto:kontakt@sabine-vogt.de",
+                "brand": "Sabine Vogt",
+                "tagline": "Medienkompetenz & digitale Bildung",
+                "links": [
+                    { "label": "Angebote", "url": "#angebote" },
+                    { "label": "Über mich", "url": "#ueber-mich" },
+                    { "label": "Termine", "url": "#termine" },
+                    { "label": "Impressum", "url": "#" }
+                ],
+                "copyright": "Sabine Vogt. Alle Rechte vorbehalten."
+            }
+        }
+    ]
+}
