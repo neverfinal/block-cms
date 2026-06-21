@@ -202,13 +202,14 @@ button {
 .emptydrop__title { font-size: 15px; font-weight: 600; }
 .emptydrop__hint { font-size: 13px; opacity: .6; }
 
-.slotadd { position: fixed; z-index: 2147483640; display: inline-flex; align-items: center; gap: 6px;
-  padding: 7px 12px; font: 600 13px/1 system-ui, sans-serif; color: var(--accent, #6E93C9);
-  background: #fff; border: 1px solid var(--panel-border, #d8e0ea); border-radius: 8px;
-  box-shadow: 0 4px 14px rgba(0,0,0,.12); cursor: pointer; }
-.slotadd:hover { border-color: var(--accent, #6E93C9); }
-.slotadd.empty { justify-content: center; height: auto; min-height: 64px; border-style: dashed;
-  background: rgba(110,147,201,.06); box-shadow: none; }
+.slotadd { position: fixed; z-index: 2147483640; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 46px; padding: 8px 12px; font: 600 13px/1 system-ui, sans-serif;
+  color: var(--accent, #6E93C9); background: rgba(110,147,201,.06);
+  border: 1px dashed var(--panel-border, #d8e0ea); border-radius: 10px;
+  cursor: pointer; transition: background .12s, border-color .12s; }
+.slotadd:hover { border-color: var(--accent, #6E93C9); background: rgba(110,147,201,.13); }
+.slotadd.empty { min-height: 64px; }
 
 .richbar { display: flex; gap: 2px; padding: 5px; }
 .richbar button { width: 33px; height: 33px; border-radius: 8px; display: grid; place-items: center; }

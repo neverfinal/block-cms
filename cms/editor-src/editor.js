@@ -499,8 +499,12 @@ import Link from '@tiptap/extension-link';
       var block = el.closest('[data-block]');
       var item = el.closest('.bcms-item');
       if (item && !(item.parentElement && item.parentElement.matches('[data-loop]'))) item = null;
+      // Keep the slot sticky: when the cursor leaves the slot's box but is still
+      // inside the block that owns it (e.g. the padding band where the "add block"
+      // area sits), retain it so moving toward that area doesn't hide it.
       var sl = el.closest('[data-slot]');
-      this.activeSlot = sl || null;
+      if (sl) this.activeSlot = sl;
+      else if (!(block && this.activeSlot && block.contains(this.activeSlot))) this.activeSlot = null;
       if (!block) { this.scheduleClear(); return; }
       if (this.clearTimer) { clearTimeout(this.clearTimer); this.clearTimer = 0; }
       this.setActive(block, item);
@@ -545,15 +549,13 @@ import Link from '@tiptap/extension-link';
           var empty = !slot.querySelector(':scope > [data-block]');
           this.slotAdd.classList.toggle('empty', empty);
           this.slotAdd.style.display = 'inline-flex';
-          if (empty) {
-            this.slotAdd.style.top = Math.max(BAR_H + 16, sr.top + 8) + 'px';
-            this.slotAdd.style.left = (sr.left + 8) + 'px';
-            this.slotAdd.style.width = Math.max(120, sr.width - 16) + 'px';
-          } else {
-            this.slotAdd.style.width = '';
-            this.slotAdd.style.top = Math.max(BAR_H + 16, sr.bottom - 40) + 'px';
-            this.slotAdd.style.left = (sr.left + 8) + 'px';
-          }
+          // Always a full-width drop area over the slot: an empty slot fills its
+          // whole height; a populated slot gets a band just below its last block.
+          this.slotAdd.style.width = Math.max(120, sr.width - 16) + 'px';
+          this.slotAdd.style.left = (sr.left + 8) + 'px';
+          this.slotAdd.style.top = empty
+            ? Math.max(BAR_H + 16, sr.top + 8) + 'px'
+            : Math.max(BAR_H + 16, sr.bottom + 6) + 'px';
         } else {
           this.slotAdd.style.display = 'none';
         }
