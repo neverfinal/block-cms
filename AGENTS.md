@@ -157,6 +157,10 @@ A block becomes usable *inside* a slot in one of two ways:
 
 Rules:
 - A slot name must not collide with a field or loop key in the same block.
+- Don't name a `@foreach` item field `block`. Slot children and loop items are
+  both arrays in the data bag; they're told apart structurally (a slot child is
+  an array entry carrying a `block` key), so a loop item with a `block` field
+  would be mistaken for a nested block.
 - Block refs are `name` or one `group/name` segment (lowercase slug chars).
 - Nesting is capped at depth 10.
 
