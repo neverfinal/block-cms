@@ -33,15 +33,37 @@ function bcms_layout_file(string $base, string $name): string
     return $base . '/layouts/' . $name . '.blade.php';
 }
 
-// Available block names, sorted.
+// Available block refs, sorted: flat blocks and one level of group subfolders.
 function bcms_block_names(string $base): array
 {
     $names = [];
     foreach (glob($base . '/blocks/*.blade.php') ?: [] as $f) {
         $names[] = basename($f, '.blade.php');
     }
+    foreach (glob($base . '/blocks/*', GLOB_ONLYDIR) ?: [] as $dir) {
+        $group = basename($dir);
+        foreach (glob($dir . '/*.blade.php') ?: [] as $f) {
+            $names[] = $group . '/' . basename($f, '.blade.php');
+        }
+    }
     sort($names);
     return $names;
+}
+
+// Role/label metadata for a block ref. Flat blocks are top-level content; adding
+// @inline also makes them nestable. Group (subfolder) blocks are inline-only.
+function bcms_block_meta(string $base, string $ref): array
+{
+    $group   = strpos($ref, '/') !== false ? explode('/', $ref, 2)[0] : null;
+    $last    = $group !== null ? substr($ref, strlen($group) + 1) : $ref;
+    $label   = ucwords(str_replace('-', ' ', $last));
+    $content = $group === null;
+    $inline  = $group !== null;
+    if ($group === null) {
+        $src = @file_get_contents(bcms_block_file($base, $ref)) ?: '';
+        if (preg_match('/@inline\b/', $src)) $inline = true;
+    }
+    return ['name' => $ref, 'label' => $label, 'inline' => $inline, 'content' => $content, 'group' => $group];
 }
 
 function bcms_load_doc(string $base, string $slug): ?array

@@ -8,6 +8,13 @@ function bcms_valid_slug(string $s): bool
     return $s !== '' && (bool)preg_match('/^[a-z0-9-]+$/', $s);
 }
 
+// A block reference is a slug, optionally one '<group>/<name>' segment. Rules out
+// '.', '..', empty segments and traversal — the same guarantees as bcms_valid_slug.
+function bcms_valid_block_ref(string $r): bool
+{
+    return (bool)preg_match('#^[a-z0-9-]+(/[a-z0-9-]+)?$#', $r);
+}
+
 // A page path is one or more slug segments joined by '/'. The empty string is
 // the valid root path. Each segment must be a plain slug, which rules out '.',
 // '..', empty segments and any path-traversal attempt.
