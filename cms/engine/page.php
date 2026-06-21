@@ -104,6 +104,63 @@ function bcms_save_doc(string $base, string $slug, array $doc): bool
     return rename($tmp, $f);
 }
 
+// True when every element looks like a nested block ({block:...}); distinguishes
+// a slot's child-list from a loop's array of field bags.
+function bcms_is_block_list(array $v): bool
+{
+    if ($v === []) return false;
+    foreach ($v as $el) {
+        if (!is_array($el) || !array_key_exists('block', $el)) return false;
+    }
+    return true;
+}
+
+// Validate + clean a (possibly nested) block list: drop blocks with an invalid
+// ref or missing template; recurse into slot child-lists; cap at BCMS_MAX_DEPTH.
+function bcms_sanitize_blocks(string $base, array $blocks, int $depth = 0): array
+{
+    if ($depth > BCMS_MAX_DEPTH) return [];
+    $out = [];
+    foreach ($blocks as $b) {
+        if (!is_array($b)) continue;
+        $name = (string)($b['block'] ?? '');
+        if (!bcms_valid_block_ref($name) || !is_file(bcms_block_file($base, $name))) continue;
+        $data = (isset($b['data']) && is_array($b['data'])) ? bcms_sanitize_block_data($base, $b['data'], $depth) : [];
+        $out[] = ['block' => $name, 'data' => $data];
+    }
+    return $out;
+}
+
+// Walk a block's data bag: recurse into slot child-lists, pass everything else
+// (scalars, rich HTML, loop arrays) through unchanged.
+function bcms_sanitize_block_data(string $base, array $data, int $depth): array
+{
+    $out = [];
+    foreach ($data as $k => $v) {
+        $out[$k] = (is_array($v) && bcms_is_block_list($v))
+            ? bcms_sanitize_blocks($base, $v, $depth + 1)
+            : $v;
+    }
+    return $out;
+}
+
+// Every block ref used by a doc's blocks, including nested slot children.
+function bcms_doc_block_refs(array $blocks): array
+{
+    $refs = [];
+    foreach ($blocks as $b) {
+        if (!is_array($b)) continue;
+        $name = (string)($b['block'] ?? '');
+        if ($name !== '') $refs[] = $name;
+        foreach ((isset($b['data']) && is_array($b['data']) ? $b['data'] : []) as $v) {
+            if (is_array($v) && bcms_is_block_list($v)) {
+                foreach (bcms_doc_block_refs($v) as $r) $refs[] = $r;
+            }
+        }
+    }
+    return $refs;
+}
+
 // Render a page document to clean HTML (no editor scaffolding).
 function bcms_render_doc(Renderer $renderer, string $base, array $doc): string
 {
@@ -173,9 +230,8 @@ function bcms_doc_html_stale(string $base, string $slug, array $doc): bool
     $layoutFile = bcms_layout_file($base, $layout);
     if (is_file($layoutFile) && filemtime($layoutFile) > $h) return true;
 
-    foreach (($doc['blocks'] ?? []) as $b) {
-        $name = is_array($b) ? ($b['block'] ?? '') : '';
-        if (!bcms_valid_slug((string)$name)) continue;
+    foreach (array_unique(bcms_doc_block_refs($doc['blocks'] ?? [])) as $name) {
+        if (!bcms_valid_block_ref($name)) continue;
         $f = bcms_block_file($base, $name);
         if (is_file($f) && filemtime($f) > $h) return true;
     }
@@ -244,6 +300,16 @@ function bcms_dom_extract(DOMElement $scope): array
         if (!($child instanceof DOMElement)) continue;
         $tag = strtolower($child->tagName);
         if ($tag === 'template') continue;            // hidden loop-item skeleton
+
+        if ($child->hasAttribute('data-slot')) {
+            $items = [];
+            foreach ($child->childNodes as $bn) {
+                if (!($bn instanceof DOMElement) || !$bn->hasAttribute('data-block')) continue;
+                $items[] = ['block' => $bn->getAttribute('data-block'), 'data' => bcms_dom_extract($bn)];
+            }
+            $out[$child->getAttribute('data-slot')] = $items;
+            continue;
+        }
 
         if ($child->hasAttribute('data-loop')) {
             $items = [];
