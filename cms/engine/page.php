@@ -7,6 +7,25 @@
 // hosting keeps working. These helpers assume the path/slug helpers from app.php
 // (bcms_valid_slug, bcms_page_file, bcms_valid_path) are loaded.
 
+// Cap on nested-block render/save recursion (guards against cyclic page data).
+const BCMS_MAX_DEPTH = 10;
+
+// Render one nested block ({block,data}) using the active render context. Returns
+// '' for an invalid ref, a missing template, or beyond BCMS_MAX_DEPTH (the
+// Renderer enforces depth; an unknown ctx also yields '').
+function bcms_render_child($child): string
+{
+    if (!is_array($child)) return '';
+    $name = (string)($child['block'] ?? '');
+    if (!bcms_valid_block_ref($name)) return '';
+    $ctx = $GLOBALS['__bcms_ctx'] ?? null;
+    if (!$ctx) return '';
+    $file = bcms_block_file($ctx['base'], $name);
+    if (!is_file($file)) return '';
+    $data = (isset($child['data']) && is_array($child['data'])) ? $child['data'] : [];
+    return $ctx['renderer']->render($file, $data);
+}
+
 // pages/<path>/page.json (root: pages/page.json) — the canonical content store.
 function bcms_page_doc_file(string $base, string $path): string
 {

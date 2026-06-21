@@ -19,7 +19,7 @@ session_name($config['session_name'] ?? 'bcms');
 session_start();
 
 $compiler = new Compiler($CMS . '/cache');
-$renderer = new Renderer($compiler);
+$renderer = new Renderer($compiler, $BASE);
 
 $uri    = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? '/';
 $path   = '/' . trim(rawurldecode($uri), '/');
