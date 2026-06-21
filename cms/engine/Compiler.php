@@ -50,6 +50,9 @@ class Compiler
             $s = str_replace($m[0], '', $s);
         }
 
+        // 2c. @inline — a role marker for discovery only; it emits no markup.
+        $s = preg_replace('/@inline\b[ \t]*\r?\n?/', '', $s, 1);
+
         // 3. Loops (no nesting in v1): closure + hidden blank template.
         $s = preg_replace_callback(
             '/@foreach\s*\(\s*(.+?)\s+as\s+(\$\w+)\s*\)(.*?)@endforeach/s',
@@ -67,6 +70,28 @@ class Compiler
                     . '<?php endforeach; ?>'
                     . '<template data-loop-item><div class="bcms-item"><?php '
                     . $fn . '([]); ?></div></template>'
+                    . '</div>';
+            },
+            $s
+        );
+
+        // 3b. @slot($var) / @slot($var, ['name','group/*']) — a droppable region of
+        // nested blocks. Children live in $var (an array of {block,data}); each is
+        // rendered recursively via bcms_render_child. The optional second arg is a
+        // PHP array literal of accepted refs/globs, baked into data-slot-accept.
+        $s = preg_replace_callback(
+            '/@slot\s*\(\s*\$(\w+)\s*(?:,\s*(\[[^\]]*\]))?\s*\)/s',
+            function ($m) {
+                $var = $m[1];
+                $accept = '';
+                if (!empty($m[2]) && preg_match_all('/[\'"]([^\'"]+)[\'"]/', $m[2], $am)) {
+                    $accept = implode(',', $am[1]);
+                }
+                $acceptAttr = $accept !== '' ? ' data-slot-accept="' . $accept . '"' : '';
+                return '<div class="bcms-slot" data-slot="' . $var . '"' . $acceptAttr . '>'
+                    . '<?php foreach (($' . $var . ' ?? []) as $__c): ?>'
+                    . '<?= bcms_render_child($__c) ?>'
+                    . '<?php endforeach; ?>'
                     . '</div>';
             },
             $s
