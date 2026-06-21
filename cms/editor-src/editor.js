@@ -512,7 +512,7 @@ import Link from '@tiptap/extension-link';
       if (block && document.contains(block)) {
         place(this.blockBar, block.getBoundingClientRect());
         this.blockBar.classList.add('show');
-        if (this.optionsBtn) this.optionsBtn.style.display = block.querySelector('.bcms-options') ? '' : 'none';
+        if (this.optionsBtn) this.optionsBtn.style.display = (this.readBlockOptions(block) || []).length ? '' : 'none';
         if (!item) { this.outline(block.getBoundingClientRect(), 'block'); }
       } else {
         this.blockBar.classList.remove('show');
@@ -695,10 +695,14 @@ import Link from '@tiptap/extension-link';
     // values round-trip, in the block's data bag alongside its content fields.
     readBlockOptions(block) {
       if (!block) return null;
-      var carrier = block.querySelector('.bcms-options');
-      if (!carrier) return null;
-      try { return JSON.parse(carrier.textContent || '{}').schema || []; }
-      catch (e) { return []; }
+      var carriers = block.querySelectorAll('.bcms-options');
+      for (var i = 0; i < carriers.length; i++) {
+        if (carriers[i].closest('[data-block]') === block) {
+          try { return JSON.parse(carriers[i].textContent || '{}').schema || []; }
+          catch (e) { return []; }
+        }
+      }
+      return null;
     }
 
     // Current value of one option, read from its data-opt-<key> attribute and
@@ -1175,11 +1179,31 @@ import Link from '@tiptap/extension-link';
     // markers the compiler emits. Loops -> arrays of item objects; fields are
     // leaves keyed by data-field. Inverse of the block template — same shape the
     // template reads, so re-rendering reproduces the block.
+    // Serialize one block element to {block, data}: its fields/loops/slots plus
+    // its @options values. Used at the top level and recursively for slot children.
+    serializeBlock(el) {
+      var data = this.extractData(el);
+      (this.readBlockOptions(el) || []).forEach((opt) => {
+        if (opt && opt.key) data[opt.key] = this.optionValue(el, opt);
+      });
+      return { block: el.getAttribute('data-block'), data: data };
+    }
+
     extractData(scope) {
       var self = this;
       var out = {};
       Array.prototype.forEach.call(scope.children, function (child) {
         if (child.tagName.toLowerCase() === 'template') return;   // loop-item skeleton
+        if (child.hasAttribute('data-block')) return;             // nested block (handled via its slot)
+
+        if (child.hasAttribute('data-slot')) {
+          var kids = [];
+          Array.prototype.forEach.call(child.children, function (c) {
+            if (c.nodeType === 1 && c.hasAttribute('data-block')) kids.push(self.serializeBlock(c));
+          });
+          out[child.getAttribute('data-slot')] = kids;
+          return;
+        }
 
         if (child.hasAttribute('data-loop')) {
           var items = [];
@@ -1218,16 +1242,11 @@ import Link from '@tiptap/extension-link';
     }
 
     serializeBlocks() {
-      var self = this;
-      return qa('[data-block]', this.contentEl, false).map(function (el) {
-        var data = self.extractData(el);
-        // Block options live in the same data bag as content fields, read from the
-        // block's data-opt-<key> attributes (coerced to their declared type).
-        (self.readBlockOptions(el) || []).forEach(function (opt) {
-          if (opt && opt.key) data[opt.key] = self.optionValue(el, opt);
-        });
-        return { block: el.getAttribute('data-block'), data: data };
+      var self = this, out = [];
+      Array.prototype.forEach.call(this.contentEl.children, function (el) {
+        if (el.nodeType === 1 && el.hasAttribute('data-block')) out.push(self.serializeBlock(el));
       });
+      return out;
     }
 
     save() {
