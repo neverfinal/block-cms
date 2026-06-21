@@ -1,3 +1,4 @@
+@inline
 @defaults([
   'heading' => 'Warum Medienkompetenz heute zählt',
   'body'    => 'Kinder und Jugendliche wachsen ganz selbstverständlich mit Smartphones, Games und sozialen Netzwerken auf. Medienkompetenz heißt, sie dabei zu begleiten: kritisch zu denken, Chancen zu nutzen und Risiken einzuschätzen. Genau dafür schaffe ich Räume – für Schulen, Familien und Teams.',
