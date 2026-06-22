@@ -6,6 +6,13 @@ where styling lives, and how to create layouts (templates) and pages (content).
 This file covers the parts you write by hand or with an agent. It does **not**
 cover the CMS engine, which lives in `cms/` and you should not need to touch.
 
+**Agent scope.** A coding agent's normal job here is to author **blocks** and
+**layouts** (the templates). It should **not** create or edit page content under
+`pages/` (`page.json`, `.order`, `index.html`) — that content is authored by the
+user in the browser editor. The exception: if the user explicitly asks the agent
+to create or edit a page, it may do so — but it should confirm with the user
+first before writing anything under `pages/`.
+
 ## The shape of a project
 
 ```
@@ -281,6 +288,9 @@ them all at once).
 - **Slot folders are groups, not slot bindings.** `blocks/<group>/` organizes
   inline blocks you reference in a slot's whitelist (`group/*`). The folder name
   is a free-chosen group, independent of any slot's name.
+- **Agents edit templates, not content.** An agent authors blocks and layouts;
+  it leaves `pages/` to the browser editor. Only touch page content when the user
+  explicitly asks, and confirm with them first before writing under `pages/`.
 - **Slugs and path segments** are lowercase `a-z`, `0-9`, and `-` only.
 
 ## Quick start
