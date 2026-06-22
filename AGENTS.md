@@ -19,7 +19,7 @@ first before writing anything under `pages/`.
 block-cms/
   public/      DocumentRoot — the only web-exposed directory
     index.php    front controller
-    theme.css    site design tokens (the --bc-* CSS variables)
+    theme.css    site design tokens (CSS custom properties)
     media/       uploaded files (images, etc.)
     assets/      built editor.js + editor.css
   blocks/      YOU author these: reusable content blocks (devs write them)
@@ -38,22 +38,26 @@ editor, not written by hand.
 
 There are three separate style layers. Keep them separate.
 
-1. **Design tokens live in `public/theme.css`.** This is the single source of
-   truth for the site's look: its colors, fonts, radii, spacing and shadows, all
-   exposed as `--bc-*` CSS variables on `:root`. The layout links it once
-   (`<link rel="stylesheet" href="/theme.css">`), so the tokens are available to
-   every block in both the public and the edit view. Re-theming the whole site is
-   an edit to this one file.
+1. **Design tokens live in `public/theme.css`.** It is the single source of truth
+   for the site's look, exposed as CSS custom properties on `:root`. **You define
+   the tokens** — their names and values are this project's design system, not a
+   fixed set. Give a token to every decision the site makes site-wide: type
+   families, the text/color scale, surfaces, accents, borders, radii, spacing and
+   container rhythm, shadows, motion. The shipped `theme.css` is one example
+   palette — rewrite it to suit the project. Keep all content tokens under a
+   single, consistent prefix (the starter uses `--theme-*`) so they never collide
+   with the editor's chrome palette. The layout links the file once, so the tokens
+   reach every block in both the public and the edit view; re-theming the whole
+   site is an edit to this one file.
 2. **Block styles live inside each block,** and **read the tokens.** Every block
    ships its own scoped `<style>` with its own class prefix (for example
    `.bc-header`), so it stays copy-and-rename portable. But for any **general**
-   visual decision — text color, brand/accent color, surface, border, body or
-   heading font, corner radius, container width, shadow — the block uses the
-   `--bc-*` token (`color: var(--bc-ink)`) instead of repeating a literal. That
-   keeps the site DRY and consistent: change a token once, every block follows.
-   Hard-code a literal only for a value that is genuinely one-off to that block
-   and not a site-wide decision; if you find yourself repeating the same literal
-   across blocks, it belongs in `theme.css`.
+   visual decision — color, font, radius, spacing, container width, shadow — the
+   block reads a token (`color: var(--theme-ink)`) instead of repeating a literal.
+   That keeps the site DRY and consistent: change a token once, every block
+   follows. Hard-code a literal only for a value that is genuinely one-off to that
+   block; if the same literal repeats across blocks, promote it to a token in
+   `theme.css`.
 3. **Global and base styles live in the layout.** The layout `<head>` links
    `theme.css`, then holds the reset, base typography, web fonts, and any
    site-wide rules (which themselves read the tokens). It must also keep the loop
@@ -61,30 +65,10 @@ There are three separate style layers. Keep them separate.
 4. **Editor chrome styles live in `public/assets/editor.css`.** That is the editor
    UI, rendered in a shadow DOM. It never touches your content and you never use
    it for content styling. Its palette (`--c-*` / `--panel` / `--accent`) is the
-   editor's own and is **off-limits to content** — content uses the `--bc-*`
-   tokens, never the chrome palette.
+   editor's own and is **off-limits to content**; keeping content tokens under
+   their own prefix keeps the two from clashing.
 
-### Design tokens (`--bc-*`)
-
-Reach for these before writing a literal. The values below are the defaults;
-edit `public/theme.css` to re-theme.
-
-| Token | Use |
-| --- | --- |
-| `--bc-font-sans` / `--bc-font-serif` | body font / display & heading font |
-| `--bc-ink` / `--bc-ink-strong` | body text / headings |
-| `--bc-muted` / `--bc-subtle` | secondary text / captions & meta |
-| `--bc-bg` / `--bc-surface` | page background / cards & raised areas |
-| `--bc-accent` / `--bc-accent-strong` / `--bc-on-accent` | primary actions & links / their hover / text on an accent fill |
-| `--bc-border` / `--bc-border-strong` | hairlines / heavier borders |
-| `--bc-radius-sm` / `--bc-radius` / `--bc-radius-pill` | small radius / card radius / pill (buttons, chips) |
-| `--bc-container` | max content width |
-| `--bc-gutter` / `--bc-section-y` | horizontal page padding / vertical section padding |
-| `--bc-shadow-sm` / `--bc-shadow` / `--bc-shadow-lg` / `--bc-shadow-accent` | hairline / resting card / raised media & hover / accent button |
-| `--bc-transition` | standard hover/transition timing |
-
-Need a new site-wide value (a second accent, a new spacing step)? Add a token to
-`theme.css` and use it — don't sprinkle the literal across blocks.
+For the tokens this project currently defines, read `public/theme.css`.
 
 ## Creating a block
 
@@ -161,12 +145,12 @@ Loops do not nest in v1. A loop body should reference only its item variable.
 ])
 <section class="bc-feature" data-block="feature">
   <style>
-    /* Scoped to this block. General decisions read the --bc-* tokens. */
-    .bc-feature { padding: var(--bc-section-y) var(--bc-gutter); background: var(--bc-bg); font-family: var(--bc-font-sans); }
-    .bc-feature__h { max-width: var(--bc-container); margin: 0 auto 32px; font-size: 28px; font-family: var(--bc-font-serif); color: var(--bc-ink-strong); }
-    .bc-feature__grid { max-width: var(--bc-container); margin: 0 auto; display: grid; gap: 24px; grid-template-columns: repeat(3, 1fr); }
-    .bc-feature__title { font-weight: 600; margin: 0 0 6px; color: var(--bc-ink-strong); }
-    .bc-feature__text { margin: 0; color: var(--bc-muted); }
+    /* Scoped to this block. General decisions read the --theme-* tokens. */
+    .bc-feature { padding: var(--theme-section-y) var(--theme-gutter); background: var(--theme-bg); font-family: var(--theme-font-sans); }
+    .bc-feature__h { max-width: var(--theme-container); margin: 0 auto 32px; font-size: 28px; font-family: var(--theme-font-serif); color: var(--theme-ink-strong); }
+    .bc-feature__grid { max-width: var(--theme-container); margin: 0 auto; display: grid; gap: 24px; grid-template-columns: repeat(3, 1fr); }
+    .bc-feature__title { font-weight: 600; margin: 0 0 6px; color: var(--theme-ink-strong); }
+    .bc-feature__text { margin: 0; color: var(--theme-muted); }
     @media (max-width: 720px) { .bc-feature__grid { grid-template-columns: 1fr; } }
   </style>
   <h2 class="bc-feature__h">{{ $heading }}</h2>
@@ -182,7 +166,7 @@ Loops do not nest in v1. A loop body should reference only its item variable.
 ```
 
 Note where the styles are (inside the block), that the grid lives on the wrapper
-around the `@foreach`, and that the colors, fonts and spacing read `--bc-*`
+around the `@foreach`, and that the colors, fonts and spacing read `--theme-*`
 tokens rather than repeating literals.
 
 The starter set in `blocks/` (header, hero, image-text, text, image, footer) are
@@ -221,7 +205,7 @@ Requirements:
 - It must contain an element marked `data-bcms-content` wrapping `{!! $content !!}`.
   That is where blocks live.
 - It must link the tokens with `<link rel="stylesheet" href="/theme.css">` in the
-  `<head>` before its own styles, so every block can read `--bc-*`.
+  `<head>` before its own styles, so every block can read `--theme-*`.
 - It must include `.bcms-loop { display: contents; }` in its styles, so loop
   items flow as direct children of their containers in both the public and edit
   views.
@@ -241,7 +225,7 @@ Requirements:
   <link rel="stylesheet" href="/theme.css">
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: var(--bc-font-sans); color: var(--bc-ink); background: var(--bc-bg); line-height: 1.6; }
+    body { margin: 0; font-family: var(--theme-font-sans); color: var(--theme-ink); background: var(--theme-bg); line-height: 1.6; }
     img { max-width: 100%; height: auto; display: block; }
     /* Required: lets author flex/grid containers treat each .bcms-item as a direct child. */
     .bcms-loop { display: contents; }
@@ -318,14 +302,14 @@ them all at once).
   updates **every** page that uses it — no rebuild, no per-page re-save. Keep a
   block's `data-field` keys stable across edits; renaming a field key orphans the
   values existing pages stored under the old key.
-- **Style content with `--bc-*` tokens; keep it DRY.** General visual decisions
+- **Style content with `--theme-*` tokens; keep it DRY.** General visual decisions
   (color, font, radius, spacing, container width, shadow) read the tokens from
   `public/theme.css` so the site stays consistent and re-themes from one file. If
   the same literal repeats across blocks, it belongs in `theme.css` as a token —
   hard-code only genuinely one-off values.
 - **Do not reference the CMS chrome palette in blocks or layouts.** The
   `--c-*` / `--panel` / `--accent` variables are for the editor UI only. Content
-  uses the `--bc-*` tokens, never the chrome palette.
+  uses the `--theme-*` tokens, never the chrome palette.
 - **Do not hand-write `data-field` / `data-type` / `data-loop` markers.** The
   compiler adds them. Write the directives instead.
 - **Do not put editor UI in your content.** The editor injects all of its own UI

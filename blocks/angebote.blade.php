@@ -19,19 +19,19 @@
 ])
 <section class="bc-angebote" id="angebote" data-block="angebote">
   <style>
-    .bc-angebote{background:#F4F7FB;color:#25303F}
-    .bc-angebote__inner{max-width:1120px;margin:0 auto;padding:88px 24px}
+    .bc-angebote{background:var(--theme-bg);color:var(--theme-ink)}
+    .bc-angebote__inner{max-width:var(--theme-container);margin:0 auto;padding:88px 24px}
     .bc-angebote__head{max-width:640px;margin:0 auto 52px;text-align:center}
-    .bc-angebote__eyebrow{margin:0 0 14px;font-size:.78rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6E93C9}
-    .bc-angebote__heading{font-family:"Fraunces",Georgia,serif;margin:0 0 14px;font-size:2.2rem;line-height:1.15;font-weight:600;letter-spacing:-.01em}
-    .bc-angebote__intro{margin:0;font-size:1.08rem;line-height:1.6;color:#5a6573}
+    .bc-angebote__eyebrow{margin:0 0 14px;font-size:.78rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--theme-accent)}
+    .bc-angebote__heading{font-family:var(--theme-font-serif);margin:0 0 14px;font-size:2.2rem;line-height:1.15;font-weight:600;letter-spacing:-.01em}
+    .bc-angebote__intro{margin:0;font-size:1.08rem;line-height:1.6;color:var(--theme-muted)}
     .bc-angebote__grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
-    .bc-angebote__card{background:#fff;border:1px solid #E0E9F4;border-radius:20px;padding:34px 30px;box-shadow:0 6px 24px rgba(37,48,63,.06);transition:transform .18s,box-shadow .18s}
-    .bc-angebote__card:hover{transform:translateY(-4px);box-shadow:0 14px 34px rgba(37,48,63,.1)}
-    .bc-angebote__icon{display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:16px;background:#E0E9F4;color:#557AB0;margin-bottom:20px}
+    .bc-angebote__card{background:var(--theme-surface);border:1px solid var(--theme-border);border-radius:var(--theme-radius);padding:34px 30px;box-shadow:var(--theme-shadow);transition:transform var(--theme-transition),box-shadow var(--theme-transition)}
+    .bc-angebote__card:hover{transform:translateY(-4px);box-shadow:var(--theme-shadow-lg)}
+    .bc-angebote__icon{display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:var(--theme-radius-sm);background:var(--theme-border);color:var(--theme-accent-strong);margin-bottom:20px}
     .bc-angebote__icon svg{width:26px;height:26px}
-    .bc-angebote__title{font-family:"Fraunces",Georgia,serif;margin:0 0 10px;font-size:1.35rem;font-weight:600;color:#25303F}
-    .bc-angebote__text{margin:0;font-size:1rem;line-height:1.6;color:#5a6573}
+    .bc-angebote__title{font-family:var(--theme-font-serif);margin:0 0 10px;font-size:1.35rem;font-weight:600;color:var(--theme-ink)}
+    .bc-angebote__text{margin:0;font-size:1rem;line-height:1.6;color:var(--theme-muted)}
     @media (max-width:860px){.bc-angebote__grid{grid-template-columns:1fr}.bc-angebote__inner{padding:64px 20px}}
   </style>
   <div class="bc-angebote__inner">

@@ -4,14 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= e($title ?? 'Untitled') ?></title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+  <link href="https://fonts.bunny.net/css?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Site design tokens. Defines the --theme-* variables blocks and this layout read. -->
+  <link rel="stylesheet" href="/theme.css">
   <style>
     * { box-sizing: border-box; }
     body {
-      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      margin: 0; color: #25303F; background: #F4F7FB;
+      font-family: var(--theme-font-sans);
+      margin: 0; color: var(--theme-ink); background: var(--theme-bg);
       -webkit-font-smoothing: antialiased; line-height: 1.65;
     }
     img { max-width: 100%; height: auto; display: block; }

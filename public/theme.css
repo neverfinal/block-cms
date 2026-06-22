@@ -1,0 +1,57 @@
+/*
+ * theme.css — the site's content design tokens.
+ *
+ * One place to define the colors, fonts, radii, spacing and shadows that the
+ * whole site shares. Blocks and layouts read these variables instead of
+ * hard-coding values, so re-theming the site is a single-file edit.
+ *
+ * Scope: CONTENT only (blocks + layouts). These `--theme-*` tokens are unrelated
+ * to the editor-chrome palette (`--c-*` / `--panel` / `--accent`), which styles
+ * the editor UI and must never be used in content. See AGENTS.md.
+ *
+ * Loaded once from the layout <head> (`<link rel="stylesheet" href="/theme.css">`)
+ * so the tokens are available in both the public and the edit view.
+ */
+:root {
+  /* Type families */
+  --theme-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --theme-font-serif: "Fraunces", Georgia, serif;
+
+  /* Ink (text) — strongest to faintest */
+  --theme-ink: #25303F;          /* body text */
+  --theme-ink-strong: #1F2A38;   /* headings */
+  --theme-muted: #5A6573;        /* secondary text */
+  --theme-subtle: #76808E;       /* captions, meta */
+
+  /* Surfaces */
+  --theme-bg: #F4F7FB;           /* page background */
+  --theme-surface: #FFFFFF;      /* cards, bars, raised areas */
+
+  /* Brand / accent */
+  --theme-accent: #6E93C9;        /* primary actions, links, highlights */
+  --theme-accent-strong: #557AB0; /* hover / active accent */
+  --theme-on-accent: #FFFFFF;     /* text / icons on an accent surface */
+
+  /* Lines */
+  --theme-border: #E0E9F4;        /* hairlines, default borders */
+  --theme-border-strong: #CDD9E8; /* heavier borders */
+
+  /* Radii */
+  --theme-radius-sm: 14px;
+  --theme-radius: 18px;           /* cards, panels */
+  --theme-radius-pill: 999px;     /* buttons, chips */
+
+  /* Layout rhythm */
+  --theme-container: 1120px;      /* max content width */
+  --theme-gutter: 24px;           /* horizontal page padding */
+  --theme-section-y: 96px;        /* vertical padding between sections */
+
+  /* Elevation */
+  --theme-shadow-sm: 0 2px 10px rgba(37, 48, 63, .05);  /* hairline lift */
+  --theme-shadow: 0 6px 20px rgba(37, 48, 63, .08);     /* resting cards */
+  --theme-shadow-lg: 0 14px 40px rgba(37, 48, 63, .1);  /* raised media, hover */
+  --theme-shadow-accent: 0 6px 20px rgba(110, 147, 201, .35); /* accent buttons */
+
+  /* Motion */
+  --theme-transition: .15s ease;
+}
