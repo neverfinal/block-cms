@@ -19,6 +19,7 @@ first before writing anything under `pages/`.
 block-cms/
   public/      DocumentRoot — the only web-exposed directory
     index.php    front controller
+    theme.css    site design tokens (the --bc-* CSS variables)
     media/       uploaded files (images, etc.)
     assets/      built editor.js + editor.css
   blocks/      YOU author these: reusable content blocks (devs write them)
@@ -37,18 +38,53 @@ editor, not written by hand.
 
 There are three separate style layers. Keep them separate.
 
-1. **Block styles live inside each block.** Every block file ships its own
-   scoped `<style>` block with its own class prefix (for example `.bc-header`).
-   A block is self-contained so it can be copied, renamed, and restyled on its
-   own. Blocks are user content and choose their **own colors and fonts**. They
-   must **not** reference the CMS chrome palette or any `--c-*` / `--panel` /
-   `--accent` variables. Those belong to the editor UI only.
-2. **Global and base styles live in the layout.** The layout `<head>` holds the
-   reset, base typography, web fonts, and any site-wide rules. It must also keep
-   the loop rule described below.
-3. **Editor chrome styles live in `public/assets/editor.css`.** That is the editor
+1. **Design tokens live in `public/theme.css`.** This is the single source of
+   truth for the site's look: its colors, fonts, radii, spacing and shadows, all
+   exposed as `--bc-*` CSS variables on `:root`. The layout links it once
+   (`<link rel="stylesheet" href="/theme.css">`), so the tokens are available to
+   every block in both the public and the edit view. Re-theming the whole site is
+   an edit to this one file.
+2. **Block styles live inside each block,** and **read the tokens.** Every block
+   ships its own scoped `<style>` with its own class prefix (for example
+   `.bc-header`), so it stays copy-and-rename portable. But for any **general**
+   visual decision — text color, brand/accent color, surface, border, body or
+   heading font, corner radius, container width, shadow — the block uses the
+   `--bc-*` token (`color: var(--bc-ink)`) instead of repeating a literal. That
+   keeps the site DRY and consistent: change a token once, every block follows.
+   Hard-code a literal only for a value that is genuinely one-off to that block
+   and not a site-wide decision; if you find yourself repeating the same literal
+   across blocks, it belongs in `theme.css`.
+3. **Global and base styles live in the layout.** The layout `<head>` links
+   `theme.css`, then holds the reset, base typography, web fonts, and any
+   site-wide rules (which themselves read the tokens). It must also keep the loop
+   rule described below.
+4. **Editor chrome styles live in `public/assets/editor.css`.** That is the editor
    UI, rendered in a shadow DOM. It never touches your content and you never use
-   it for content styling.
+   it for content styling. Its palette (`--c-*` / `--panel` / `--accent`) is the
+   editor's own and is **off-limits to content** — content uses the `--bc-*`
+   tokens, never the chrome palette.
+
+### Design tokens (`--bc-*`)
+
+Reach for these before writing a literal. The values below are the defaults;
+edit `public/theme.css` to re-theme.
+
+| Token | Use |
+| --- | --- |
+| `--bc-font-sans` / `--bc-font-serif` | body font / display & heading font |
+| `--bc-ink` / `--bc-ink-strong` | body text / headings |
+| `--bc-muted` / `--bc-subtle` | secondary text / captions & meta |
+| `--bc-bg` / `--bc-surface` | page background / cards & raised areas |
+| `--bc-accent` / `--bc-accent-strong` | primary actions & links / their hover |
+| `--bc-border` / `--bc-border-strong` | hairlines / heavier borders |
+| `--bc-radius-sm` / `--bc-radius` / `--bc-radius-pill` | small radius / card radius / pill (buttons, chips) |
+| `--bc-container` | max content width |
+| `--bc-gutter` / `--bc-section-y` | horizontal page padding / vertical section padding |
+| `--bc-shadow-sm` / `--bc-shadow` / `--bc-shadow-accent` | subtle / card / accent-tinted shadow |
+| `--bc-transition` | standard hover/transition timing |
+
+Need a new site-wide value (a second accent, a new spacing step)? Add a token to
+`theme.css` and use it — don't sprinkle the literal across blocks.
 
 ## Creating a block
 
@@ -125,12 +161,12 @@ Loops do not nest in v1. A loop body should reference only its item variable.
 ])
 <section class="bc-feature" data-block="feature">
   <style>
-    /* Scoped to this block. Its own colors, not the CMS palette. */
-    .bc-feature { padding: 64px 24px; background: #fafafa; font-family: system-ui, sans-serif; }
-    .bc-feature__h { max-width: 960px; margin: 0 auto 32px; font-size: 28px; color: #1a1a1a; }
-    .bc-feature__grid { max-width: 960px; margin: 0 auto; display: grid; gap: 24px; grid-template-columns: repeat(3, 1fr); }
-    .bc-feature__title { font-weight: 600; margin: 0 0 6px; color: #1a1a1a; }
-    .bc-feature__text { margin: 0; color: #666; }
+    /* Scoped to this block. General decisions read the --bc-* tokens. */
+    .bc-feature { padding: var(--bc-section-y) var(--bc-gutter); background: var(--bc-bg); font-family: var(--bc-font-sans); }
+    .bc-feature__h { max-width: var(--bc-container); margin: 0 auto 32px; font-size: 28px; font-family: var(--bc-font-serif); color: var(--bc-ink-strong); }
+    .bc-feature__grid { max-width: var(--bc-container); margin: 0 auto; display: grid; gap: 24px; grid-template-columns: repeat(3, 1fr); }
+    .bc-feature__title { font-weight: 600; margin: 0 0 6px; color: var(--bc-ink-strong); }
+    .bc-feature__text { margin: 0; color: var(--bc-muted); }
     @media (max-width: 720px) { .bc-feature__grid { grid-template-columns: 1fr; } }
   </style>
   <h2 class="bc-feature__h">{{ $heading }}</h2>
@@ -146,7 +182,8 @@ Loops do not nest in v1. A loop body should reference only its item variable.
 ```
 
 Note where the styles are (inside the block), that the grid lives on the wrapper
-around the `@foreach`, and that the colors are the block's own choice.
+around the `@foreach`, and that the colors, fonts and spacing read `--bc-*`
+tokens rather than repeating literals.
 
 The starter set in `blocks/` (header, hero, image-text, text, image, footer) are
 good models. Copy one, rename it, restyle it.
@@ -183,6 +220,8 @@ Requirements:
 
 - It must contain an element marked `data-bcms-content` wrapping `{!! $content !!}`.
   That is where blocks live.
+- It must link the tokens with `<link rel="stylesheet" href="/theme.css">` in the
+  `<head>` before its own styles, so every block can read `--bc-*`.
 - It must include `.bcms-loop { display: contents; }` in its styles, so loop
   items flow as direct children of their containers in both the public and edit
   views.
@@ -199,9 +238,10 @@ Requirements:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= e($title ?? 'Untitled') ?></title>
+  <link rel="stylesheet" href="/theme.css">
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; line-height: 1.6; }
+    body { margin: 0; font-family: var(--bc-font-sans); color: var(--bc-ink); background: var(--bc-bg); line-height: 1.6; }
     img { max-width: 100%; height: auto; display: block; }
     /* Required: lets author flex/grid containers treat each .bcms-item as a direct child. */
     .bcms-loop { display: contents; }
@@ -278,8 +318,14 @@ them all at once).
   updates **every** page that uses it — no rebuild, no per-page re-save. Keep a
   block's `data-field` keys stable across edits; renaming a field key orphans the
   values existing pages stored under the old key.
-- **Do not reference the CMS palette in blocks or layouts.** Those variables are
-  for the editor chrome only. Content chooses its own colors.
+- **Style content with `--bc-*` tokens; keep it DRY.** General visual decisions
+  (color, font, radius, spacing, container width, shadow) read the tokens from
+  `public/theme.css` so the site stays consistent and re-themes from one file. If
+  the same literal repeats across blocks, it belongs in `theme.css` as a token —
+  hard-code only genuinely one-off values.
+- **Do not reference the CMS chrome palette in blocks or layouts.** The
+  `--c-*` / `--panel` / `--accent` variables are for the editor UI only. Content
+  uses the `--bc-*` tokens, never the chrome palette.
 - **Do not hand-write `data-field` / `data-type` / `data-loop` markers.** The
   compiler adds them. Write the directives instead.
 - **Do not put editor UI in your content.** The editor injects all of its own UI
@@ -303,3 +349,57 @@ php -S 127.0.0.1:8910 -t public public/index.php
 Open <http://127.0.0.1:8910/>, log in, and start authoring. If you change the
 editor source under `cms/`, rebuild it with `cd cms && npm run build`. Editing
 blocks, layouts, and pages needs no build step.
+
+## Upgrading the CMS (for agents)
+
+The CMS engine is maintained upstream at
+**<https://github.com/neverfinal/block-cms>**. An upgrade replaces the **engine**
+with a newer version while leaving **your site** (content, theme, config) untouched.
+
+**Always read `cms/UPDATE.md` in the new version first.** Before changing a single
+file, fetch the target version and, if it ships a `cms/UPDATE.md`, read it end to
+end and follow it. It is the authoritative, version-specific upgrade guide:
+it lists breaking changes, required data migrations, and any manual steps for that
+release. If `cms/UPDATE.md` is present, its instructions **override** the generic
+procedure below wherever they differ. If it is absent, proceed with the generic
+procedure.
+
+### What an upgrade MAY replace (engine — overwrite with the new version)
+
+- `cms/app.php`
+- `cms/engine/**`
+- `cms/editor-src/**`
+- `cms/tests/**`
+- `cms/package.json`, `cms/package-lock.json`
+- `public/index.php` (the shipped front controller)
+- `public/assets/editor.js`, `public/assets/editor.css` (the built editor)
+- `public/.htaccess` (the shipped rewrite rules) — only if the release changes it
+
+### What an upgrade MUST NOT touch (your site — never overwrite)
+
+- `blocks/**`, `layouts/**` — your templates
+- `pages/**` — your content (`page.json`, `.order`, `index.html`)
+- `public/media/**` — your uploads
+- `public/theme.css` — your design tokens
+- `config.php` — your password and settings
+- `cms/cache/**` — regenerated; clear it, don't copy upstream's
+- `cms/node_modules/**` — local install; reinstall instead of copying
+
+### Generic procedure (when `cms/UPDATE.md` doesn't say otherwise)
+
+1. **Confirm with the user** before starting — an upgrade changes the engine.
+2. Ensure the working tree is clean / backed up (commit or stash) so the upgrade
+   is reversible.
+3. Fetch the target version of `neverfinal/block-cms` (e.g. `git clone` to a temp
+   dir, or download the release).
+4. **Read its `cms/UPDATE.md` if present and follow it.**
+5. Copy the "MAY replace" files/dirs from the new version over the local ones.
+   Do **not** copy anything from the "MUST NOT touch" list.
+6. Apply any data migrations the `UPDATE.md` calls for (e.g. `pages/**/page.json`
+   shape changes). Only touch `pages/` when the upgrade explicitly requires it.
+7. Rebuild the editor if the source changed: `cd cms && npm install && npm run build`.
+8. Clear the cache: remove `cms/cache/*` (keep `cms/cache/.gitkeep`).
+9. Verify: run the engine tests (`for f in cms/tests/*_test.php; do php "$f"; done`,
+   each prints `pass=N fail=0`), start the dev server, and load a page plus the
+   editor to confirm everything renders.
+10. Report what changed back to the user.
