@@ -75,12 +75,12 @@ edit `public/theme.css` to re-theme.
 | `--bc-ink` / `--bc-ink-strong` | body text / headings |
 | `--bc-muted` / `--bc-subtle` | secondary text / captions & meta |
 | `--bc-bg` / `--bc-surface` | page background / cards & raised areas |
-| `--bc-accent` / `--bc-accent-strong` | primary actions & links / their hover |
+| `--bc-accent` / `--bc-accent-strong` / `--bc-on-accent` | primary actions & links / their hover / text on an accent fill |
 | `--bc-border` / `--bc-border-strong` | hairlines / heavier borders |
 | `--bc-radius-sm` / `--bc-radius` / `--bc-radius-pill` | small radius / card radius / pill (buttons, chips) |
 | `--bc-container` | max content width |
 | `--bc-gutter` / `--bc-section-y` | horizontal page padding / vertical section padding |
-| `--bc-shadow-sm` / `--bc-shadow` / `--bc-shadow-accent` | subtle / card / accent-tinted shadow |
+| `--bc-shadow-sm` / `--bc-shadow` / `--bc-shadow-lg` / `--bc-shadow-accent` | hairline / resting card / raised media & hover / accent button |
 | `--bc-transition` | standard hover/transition timing |
 
 Need a new site-wide value (a second accent, a new spacing step)? Add a token to
@@ -349,6 +349,23 @@ php -S 127.0.0.1:8910 -t public public/index.php
 Open <http://127.0.0.1:8910/>, log in, and start authoring. If you change the
 editor source under `cms/`, rebuild it with `cd cms && npm run build`. Editing
 blocks, layouts, and pages needs no build step.
+
+## Working with git (for agents)
+
+Keep the user's project under version control, but let the user own anything
+that leaves their machine.
+
+- **Initialise locally.** When you start working on a project, if `git` is
+  installed and the directory is not already a repo, run `git init` and commit as
+  you work, so changes are tracked and reversible. (A sensible `.gitignore` ships
+  with the project.)
+- **Don't push on your own.** Only push if the user has **manually configured a
+  remote**. Never add a remote or create one yourself.
+- **If a remote is configured, the user is the authority.** Treat the user as the
+  authoritative source for all git work: do not push, pull, fetch, rebase,
+  force-push, or switch/merge branches against the remote unless the user
+  explicitly tells you to. Local commits are encouraged; anything touching the
+  remote or rewriting shared history is the user's call — ask first.
 
 ## Upgrading the CMS (for agents)
 
