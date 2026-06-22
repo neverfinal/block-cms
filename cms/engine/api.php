@@ -89,7 +89,7 @@ if ($path === '/api/upload' && $method === 'POST') {
     $base  = preg_replace('/[^a-z0-9.-]+/', '-', strtolower(pathinfo($f['name'], PATHINFO_FILENAME)));
     $base  = trim($base, '-') ?: 'file';
     $fname = $base . '-' . substr(md5_file($f['tmp_name']), 0, 8) . '.' . $ext;
-    if (!move_uploaded_file($f['tmp_name'], $BASE . '/media/' . $fname)) {
+    if (!move_uploaded_file($f['tmp_name'], $MEDIA . '/' . $fname)) {
         bcms_json(['error' => 'save failed'], 500);
     }
     bcms_json(['url' => '/media/' . $fname]);

@@ -13,4 +13,4 @@ if (php_sapi_name() === 'cli-server') {
     }
 }
 
-require __DIR__ . '/cms/app.php';
+require dirname(__DIR__) . '/cms/app.php';

@@ -1,12 +1,14 @@
 <?php
 declare(strict_types=1);
 
-// CMS application, included by the root index.php front controller.
-// $CMS  = this engine folder (cms/): engine, editor assets, compiled cache.
-// $ROOT = project root: user content (blocks, layouts, pages, media, config).
-$CMS  = __DIR__;
-$ROOT = dirname(__DIR__);
-$BASE = $ROOT;   // user-land paths resolve against the project root
+// CMS application, included by public/index.php (the front controller).
+// $CMS    = this engine folder (cms/): engine, editor source, compiled cache.
+// $ROOT   = project root: private user content (blocks, layouts, pages, config).
+// $MEDIA  = public/media: web-served uploads, the only user dir under the web root.
+$CMS   = __DIR__;
+$ROOT  = dirname(__DIR__);
+$BASE  = $ROOT;   // user-land paths resolve against the project root
+$MEDIA = $ROOT . '/public/media';
 
 $config = require $ROOT . '/config.php';
 require $CMS . '/engine/helpers.php';
