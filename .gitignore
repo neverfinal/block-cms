@@ -2,3 +2,5 @@
 !/cms/cache/.gitkeep
 /cms/node_modules
 npm-debug.log*
+/docs/
+/.superpowers/
