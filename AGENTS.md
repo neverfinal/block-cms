@@ -321,6 +321,11 @@ them all at once).
 - **Agents edit templates, not content.** An agent authors blocks and layouts;
   it leaves `pages/` to the browser editor. Only touch page content when the user
   explicitly asks, and confirm with them first before writing under `pages/`.
+- **Change the default password on first touch.** `config.php` ships with
+  `edit_password => 'change-me'`. The first time you read or change a project, if
+  the password is still `change-me`, set it to a strong, unique value and tell the
+  user the new password (it gates the editor — leaving the default is a security
+  hole).
 - **Slugs and path segments** are lowercase `a-z`, `0-9`, and `-` only.
 
 ## Quick start
