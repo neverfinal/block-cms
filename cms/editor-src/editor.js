@@ -29,7 +29,7 @@ import Link from '@tiptap/extension-link';
   // (pages/index.html); '/a/b' => 'a/b' (pages/a/b/index.html).
   var slug = location.pathname.replace(/^\/+/, '').replace(/\/+$/, '');
 
-  var CSS_URL = '/cms/assets/editor.css';
+  var CSS_URL = '/assets/editor.css';
 
   // TipTap extensions: paragraph + inline marks only (matches the toolbar).
   function richExtensions() {

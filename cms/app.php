@@ -85,7 +85,7 @@ function bcms_inject_editor(string $html, array $pageCtx = []): string
     $ctx  = json_encode($pageCtx, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     $head = '<script id="bcms-flag">window.BCMS_EDIT=true;window.BCMS_PAGE='
         . ($ctx === false ? '{}' : $ctx) . ';</script>';
-    $foot = '<script id="bcms-js" src="/cms/assets/editor.js" defer></script>';
+    $foot = '<script id="bcms-js" src="/assets/editor.js" defer></script>';
 
     if (stripos($html, '</head>') !== false) {
         $html = preg_replace('/<\/head>/i', $head . '</head>', $html, 1);

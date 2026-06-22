@@ -5,8 +5,8 @@
   "type": "module",
   "description": "Build for the block-cms in-browser editor (bundles TipTap). PHP side stays dependency-free; this only produces assets/editor.js.",
   "scripts": {
-    "build": "esbuild editor-src/editor.js --bundle --minify --format=iife --target=es2019 --legal-comments=none --outfile=assets/editor.js",
-    "dev": "esbuild editor-src/editor.js --bundle --format=iife --target=es2019 --sourcemap --watch --outfile=assets/editor.js"
+    "build": "esbuild editor-src/editor.js --bundle --minify --format=iife --target=es2019 --legal-comments=none --outfile=../public/assets/editor.js",
+    "dev": "esbuild editor-src/editor.js --bundle --format=iife --target=es2019 --sourcemap --watch --outfile=../public/assets/editor.js"
   },
   "dependencies": {
     "@tiptap/core": "^2.11.5",
