@@ -39,7 +39,7 @@ There are three separate style layers. Keep them separate.
 2. **Global and base styles live in the layout.** The layout `<head>` holds the
    reset, base typography, web fonts, and any site-wide rules. It must also keep
    the loop rule described below.
-3. **Editor chrome styles live in `cms/assets/editor.css`.** That is the editor
+3. **Editor chrome styles live in `public/assets/editor.css`.** That is the editor
    UI, rendered in a shadow DOM. It never touches your content and you never use
    it for content styling.
 

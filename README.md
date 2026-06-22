@@ -75,12 +75,12 @@ for rich-text editing.
 ```bash
 cd block-cms/cms
 npm install
-npm run build        # bundles editor-src/editor.js -> assets/editor.js (esbuild)
+npm run build        # bundles editor-src/editor.js -> public/assets/editor.js (esbuild)
 npm run dev          # same, with --watch for development
 ```
 
 Source lives in `cms/editor-src/editor.js`; the committed artifact is
-`cms/assets/editor.js`. Hosting only needs the built file, no Node at runtime.
+`public/assets/editor.js`. Hosting only needs the built file, no Node at runtime.
 
 ## Hosting
 
@@ -147,7 +147,7 @@ Because of that, **saving is clean**: on save the editor reads each block's
 field values straight off the markers (`data-field`/`data-type`/`data-loop`) and
 POSTs them as data — no editor markup is ever serialized. The server re-renders
 the page from that data, so the published `index.html` contains only your
-blocks. The editor's own CSS (`cms/assets/editor.css`) is fetched into the
+blocks. The editor's own CSS (`public/assets/editor.css`) is fetched into the
 shadow root at runtime, so it is never linked into a published page.
 
 ## For developers: layouts

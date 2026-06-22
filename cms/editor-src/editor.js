@@ -1,4 +1,4 @@
-/* block-cms live editor (source — bundled to assets/editor.js by esbuild).
+/* block-cms live editor (source — bundled to ../public/assets/editor.js by esbuild).
  *
  * All editor UI lives inside the shadow DOM of a single <bcms-editor> custom
  * element appended to <body>. The page content is NEVER touched with editor
