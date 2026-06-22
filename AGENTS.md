@@ -10,11 +10,14 @@ cover the CMS engine, which lives in `cms/` and you should not need to touch.
 
 ```
 block-cms/
+  public/      DocumentRoot — the only web-exposed directory
+    index.php    front controller
+    media/       uploaded files (images, etc.)
+    assets/      built editor.js + editor.css
   blocks/      YOU author these: reusable content blocks (devs write them)
   layouts/     YOU author these: page templates (the html/head/body shell)
   pages/       content as data: one page.json (+ index.html cache) per page
-  media/       uploaded files (images, etc.)
-  config.php   edit password
+  config.php   edit password  (private — not under public/)
   cms/         the engine. Do not edit this for content work.
 ```
 
@@ -284,7 +287,7 @@ them all at once).
 
 ```bash
 cd block-cms
-php -S 127.0.0.1:8910 index.php
+php -S 127.0.0.1:8910 -t public public/index.php
 ```
 
 Open <http://127.0.0.1:8910/>, log in, and start authoring. If you change the

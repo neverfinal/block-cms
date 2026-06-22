@@ -12,7 +12,7 @@ only build step — see below).
 
 ```bash
 cd block-cms
-php -S 127.0.0.1:8910 index.php
+php -S 127.0.0.1:8910 -t public public/index.php
 ```
 
 Open <http://127.0.0.1:8910/>. Log in with the password in `config.php`
@@ -47,20 +47,22 @@ children and turns the page into a grouping node.
 ## Project layout
 
 User content lives at the project root; the CMS engine lives in `cms/`.
+The web server's DocumentRoot points at `public/` — the only web-exposed directory.
 
 ```
 block-cms/
-  index.php        front controller (delegates to cms/app.php)
-  config.php       shared edit password
+  public/          DocumentRoot — only this directory is web-exposed
+    index.php        front controller (delegates to cms/app.php)
+    media/           USER: uploaded files
+    assets/          built editor.js + editor.css
+  config.php       shared edit password (private — not under public/)
   blocks/          USER: block templates, *.blade.php (devs write these)
   layouts/         USER: page layouts, *.blade.php
   pages/           USER: one page.json per page (+ derived index.html cache)
-  media/           USER: uploaded files
   cms/             the CMS itself — you rarely touch this
     app.php          routing + bootstrap
     engine/          compiler, renderer, API, admin
     editor-src/      editor source (bundled with esbuild)
-    assets/          built editor.js + editor.css (served at /cms/assets/…)
     cache/           compiled templates (auto-generated)
 ```
 
@@ -84,6 +86,9 @@ Source lives in `cms/editor-src/editor.js`; the committed artifact is
 
 - **PHP host (Apache):** drop the folder in the web root; `.htaccess` routes to
   `index.php`. Editing and public viewing both work on the same box.
+  The web server's DocumentRoot must point at `public/` — the only web-exposed
+  directory. Everything else (config.php, pages/, blocks/, layouts/, cms/) stays
+  private at the project root.
 - **Static host:** author locally, then upload the generated
   `pages/**/index.html` files and `media/` to any static host. Published pages
   are plain HTML and need no editor assets.
