@@ -292,8 +292,7 @@ A page can also be created programmatically with `POST /api/page` (field `slug`,
 the path), which writes an empty `page.json`. Saving is `POST /api/save?slug=<path>`
 with a JSON body (`{ layout, title, meta, blocks }`). These exist mainly for the
 editor. Legacy pages that still have only an `index.html` keep working and are
-converted to `page.json` on first save (or run `php cms/migrate.php` to convert
-them all at once).
+converted to `page.json` on first save.
 
 ## Rules and gotchas
 
