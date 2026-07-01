@@ -135,6 +135,12 @@ function bcms_expand_components(string $base, string $src, callable $onStyle, in
             $file = bcms_component_file($base, $ref);
             if (!is_file($file)) return '';
             $body = (string)file_get_contents($file);
+            // Strip the component's own {{-- --}} doc comments before scanning for
+            // nested @component/@link/etc — otherwise example usage written in a
+            // doc comment (e.g. "@component('x', [...])") is mistaken for a real
+            // directive. Mirrors the comment-stripping Compiler::compileString and
+            // bcms_lint_block_source already do for top-level template source.
+            $body = (string)preg_replace('/\{\{--.*?--\}\}/s', '', $body);
 
             // Pull out top-level <style> blocks; the caller ($onStyle) decides how
             // they render (compiler guards them, lint drops them).
