@@ -69,12 +69,25 @@ $w = bcms_lint_block_source('<div data-block="d">{{ strtoupper(date(\'Y\')) }}</
 t_ok(count(array_filter($w, fn($s) => str_contains($s, 'no $variable'))) > 0,
     'non-variable editable interpolation flagged');
 
+// Component expansion in lint: two includes of one component with DISTINCT prop
+// keys must lint clean; identical keys must flag a duplicate.
+$fx = __DIR__ . '/fixtures';
+$clean = bcms_lint_block_source((string)file_get_contents(bcms_block_file($fx, 'promo')), $fx);
+t_eq(array_filter($clean, fn($s) => str_contains($s, 'duplicate')), [], 'promo (distinct button keys) lints clean');
+
+$dupSrc = '<section data-block="d">'
+    . "@component('atoms/button', ['label' => \$cta, 'url' => \$link])"
+    . "@component('atoms/button', ['label' => \$cta, 'url' => \$link])</section>";
+$w = bcms_lint_block_source($dupSrc, $fx);
+t_ok(count(array_filter($w, fn($s) => str_contains($s, 'duplicate'))) > 0,
+    'two component includes sharing a field key are flagged as a duplicate');
+
 // ---------------------------------------------------------------------------
 // 4. Every shipped block in this project lints clean (handoff regression guard:
 // if an agent later introduces a clobbering edit, this fails loudly).
 // ---------------------------------------------------------------------------
 foreach (bcms_block_names($base) as $name) {
-    $warnings = bcms_lint_block_source((string)file_get_contents(bcms_block_file($base, $name)));
+    $warnings = bcms_lint_block_source((string)file_get_contents(bcms_block_file($base, $name)), $base);
     t_ok($warnings === [], "shipped block '$name' lints clean" . ($warnings ? ' — ' . implode('; ', $warnings) : ''));
 }
 

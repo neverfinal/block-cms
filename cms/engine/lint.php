@@ -9,9 +9,15 @@
 
 // Lint a block template's source; return a list of human-readable warnings
 // (empty when clean).
-function bcms_lint_block_source(string $src): array
+function bcms_lint_block_source(string $src, ?string $base = null): array
 {
     $warnings = [];
+
+    // Expand @component includes first so field-key analysis sees the caller-keyed
+    // markers a real render would (drop component styles — they carry no fields).
+    if ($base !== null) {
+        $src = bcms_expand_components($base, $src, static fn(string $r, string $st): string => '');
+    }
 
     // Mirror the compiler's front matter handling: comments and the @defaults /
     // @options array literals are not markup and must not be scanned for fields.
