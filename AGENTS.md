@@ -24,6 +24,7 @@ block-cms/
     assets/      built editor.js + editor.css
   blocks/      YOU author these: reusable content blocks (devs write them)
   layouts/     YOU author these: page templates (the html/head/body shell)
+  components/  YOU author these: reusable partials (atoms/molecules) included by blocks
   pages/       content as data: one page.json (+ index.html cache) per page
   config.php   edit password  (private — not under public/)
   cms/         the engine. Do not edit this for content work.
@@ -57,7 +58,8 @@ There are three separate style layers. Keep them separate.
    That keeps the site DRY and consistent: change a token once, every block
    follows. Hard-code a literal only for a value that is genuinely one-off to that
    block; if the same literal repeats across blocks, promote it to a token in
-   `theme.css`.
+   `theme.css`. Component styles follow the same scoped-prefix + `--theme-*` rule
+   and are hoisted once per page — see "Reusable components" below.
 3. **Global and base styles live in the layout.** The layout `<head>` links
    `theme.css`, then holds the reset, base typography, web fonts, and any
    site-wide rules (which themselves read the tokens). It must also keep the loop
@@ -194,6 +196,145 @@ Rules:
   would be mistaken for a nested block.
 - Block refs are `name` or one `group/name` segment (lowercase slug chars).
 - Nesting is capped at depth 10.
+
+## Reusable components (atomic design)
+
+A **component** is an author-time partial at `components/<ref>.blade.php`,
+included from a block with `@component('ref', [props])`. It is expanded at
+**compile time**: its markup is spliced directly into the calling block, so any
+editable directives inside it round-trip into the **block's** `page.json` under
+the caller's field keys, not under any identity of their own.
+
+A component is **not** a block: it never appears in the picker, is never
+editor-droppable, and has no independent entry in a page's data. If you want a
+unit the user adds, removes, or reorders in the editor, that's a block (or a
+`@slot` child), not a component.
+
+**Directory convention.** Group components by complexity, matching atomic
+design:
+
+```
+components/atoms/       smallest reusable pieces (e.g. a button)
+components/molecules/   small compositions of atoms
+components/organisms/   larger compositions
+```
+
+This is convention only — the engine just resolves `components/<ref>.blade.php`;
+a ref may nest 1–4 slug segments.
+
+### Syntax + worked example
+
+`components/atoms/button.blade.php`:
+
+```php
+{{-- Author-time atom: a styled call-to-action link. Include from a block with
+     distinct prop keys, e.g. @component('atoms/button', ['label' => $cta_text, 'url' => $cta_url]).
+     The editable text + URL round-trip into the calling block's data. --}}
+<style>
+  /* @link emits its own <a>; style the inner anchor via the wrapper so anchors
+     never nest. General decisions read the --theme-* tokens. */
+  .bc-btn > a {
+    display: inline-block;
+    padding: 12px 22px;
+    text-decoration: none;
+    border-radius: var(--theme-radius);
+    background: var(--theme-accent);
+    color: var(--theme-on-accent, #fff);
+    font-family: var(--theme-font-sans);
+    font-weight: 600;
+  }
+</style>
+<span class="bc-btn">@link($label, $url)</span>
+```
+
+`blocks/cta.blade.php`:
+
+```php
+@defaults([
+  'heading'  => 'Ready to get started?',
+  'cta_text' => 'Get started',
+  'cta_url'  => '/contact',
+])
+<section class="bc-cta" data-block="cta">
+  <style>
+    .bc-cta { padding: var(--theme-section-y) var(--theme-gutter); text-align: center; background: var(--theme-bg); }
+    .bc-cta__h { max-width: var(--theme-container); margin: 0 auto 24px; font-family: var(--theme-font-serif); font-size: 30px; color: var(--theme-ink-strong); }
+  </style>
+  <h2 class="bc-cta__h">{{ $heading }}</h2>
+  @component('atoms/button', ['label' => $cta_text, 'url' => $cta_url])
+</section>
+```
+
+The `@link($label, $url)` inside the atom compiles against the **caller's**
+scope: `$label` is `$cta_text` and `$url` is `$cta_url` at the point of
+inclusion, so the compiled link field keys to the block's own `cta_text` /
+`cta_url` — there is no separate "button" entity in `page.json`.
+
+### The field-key rule
+
+Each `@component(...)` include's prop **expressions** become the field keys
+inside the expanded markup — there is no per-instance identity to disambiguate
+them. If a block includes the same component twice, **give each include
+distinct prop keys** (e.g. `['label' => $a_text]` for one call and
+`['label' => $b_text]` for the other) so they compile against different
+variables. Two includes that resolve to the same key collide, and one instance
+overwrites the other on save. The test suite lints this:
+
+```bash
+for f in cms/tests/*_test.php; do php "$f"; done
+```
+
+### Styles
+
+A component ships its own scoped `<style>`, class-prefixed and reading
+`--theme-*` tokens like any block style. No matter how many times a component
+is used across a page, its `<style>` is emitted **once per page** — repeat
+includes are deduped automatically. Keep a component's markup minimal; for
+example wrap `@link` and style the inner anchor from the wrapper, since anchors
+must not nest.
+
+### When to reach for which
+
+- **`@component`** — author-time reuse of shared markup or atoms inside a
+  block. Not user-composable; the user never sees it as a separate thing to
+  add, remove, or reorder.
+- **block** — a top-level content unit the user adds to a page from the
+  picker.
+- **`@slot`** — user-composable nesting: the user drops, removes, and reorders
+  child blocks in the editor.
+
+### Out of scope
+
+Components have no `@defaults`, no `@options`, and no slots of their own.
+Defaults live in the calling block; a component is pure markup that is spliced
+into whatever block includes it.
+
+## Patterns for user-generated content
+
+Blocks exist to be filled in by a real user, not to look good only with the
+lorem ipsum you wrote them with. Keep these in mind when authoring:
+
+- **Sensible non-empty `@defaults`.** A fresh instance must look intentional,
+  never broken — give every field and every loop item a block reads a
+  realistic default, not an empty string or an empty array.
+- **Unknown-length content.** Use `@foreach` for lists the user grows or
+  shrinks, and `@slot` for sections the user arranges. Never hard-code a fixed
+  number of items a user is expected to fill in.
+- **Long/short text resilience.** Style for overflow and wrapping
+  (`overflow-wrap`, a sensible `max-width`, no fixed heights that clip). Real
+  content is both longer and shorter than the lorem ipsum you tested with.
+- **Images.** Always use `@image($x)` so alt text is editable and stored
+  (`<key>_alt`); provide a placeholder default so an unset image still renders
+  something reasonable.
+- **Stable field keys.** Renaming a `data-field` key orphans values that
+  existing pages stored under the old key — keep keys stable across edits.
+- **Editable fields must be simple.** Only `{{ $var }}` / `{{ $item['key'] }}`
+  round-trip soundly. Output computed values with non-editable
+  `<?= e(...) ?>` instead. This applies equally to component props destined
+  for editable directives inside the component: pass a `$var` or `['key']`,
+  not a literal or a computed expression, or the value won't round-trip.
+- **Escape by default.** `{{ }}` and `e()` escape; reserve `{!! !!}` for
+  trusted, non-user markup (never for user-editable content).
 
 ## Creating a layout (template)
 
