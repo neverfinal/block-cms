@@ -21,6 +21,12 @@ class Compiler
         $compiledPath = $this->cacheDir . '/' . md5($templatePath) . '.php';
         $fresh = file_exists($compiledPath)
             && filemtime($compiledPath) >= filemtime($templatePath);
+        if ($fresh && $this->base !== null) {
+            $compiledMtime = filemtime($compiledPath);
+            foreach (bcms_block_component_refs($this->base, $templatePath) as $dep) {
+                if (is_file($dep) && filemtime($dep) > $compiledMtime) { $fresh = false; break; }
+            }
+        }
         if (!$fresh) {
             $php = $this->compileString(file_get_contents($templatePath));
             file_put_contents($compiledPath, $php);

@@ -273,6 +273,25 @@ function bcms_sanitize_block_data(string $base, array $data, int $depth): array
     return $out;
 }
 
+// Absolute paths of all components a block template transitively includes, so a
+// component edit can invalidate every page that (transitively) uses it — mirroring
+// how a block edit already re-renders its pages.
+function bcms_block_component_refs(string $base, string $blockFile, array &$seen = []): array
+{
+    if (!is_file($blockFile)) return array_keys($seen);
+    $src = (string)file_get_contents($blockFile);
+    if (preg_match_all('/@component\s*\(\s*[\'"]([^\'"]+)[\'"]/', $src, $m)) {
+        foreach ($m[1] as $ref) {
+            if (!bcms_valid_component_ref($ref)) continue;
+            $file = bcms_component_file($base, $ref);
+            if (isset($seen[$file])) continue;
+            $seen[$file] = true;
+            bcms_block_component_refs($base, $file, $seen);
+        }
+    }
+    return array_keys($seen);
+}
+
 // Every block ref used by a doc's blocks, including nested slot children.
 function bcms_doc_block_refs(array $blocks): array
 {
@@ -293,6 +312,7 @@ function bcms_doc_block_refs(array $blocks): array
 // Render a page document to clean HTML (no editor scaffolding).
 function bcms_render_doc(Renderer $renderer, string $base, array $doc): string
 {
+    bcms_style_reset();   // per-page component-style dedup starts fresh each render
     $parts = [];
     foreach (($doc['blocks'] ?? []) as $b) {
         $name = is_array($b) ? ($b['block'] ?? '') : '';
@@ -366,6 +386,9 @@ function bcms_doc_html_stale(string $base, string $slug, array $doc): bool
         if (!bcms_valid_block_ref($name)) continue;
         $f = bcms_block_file($base, $name);
         if (is_file($f) && filemtime($f) > $h) return true;
+        foreach (bcms_block_component_refs($base, $f) as $cf) {
+            if (is_file($cf) && filemtime($cf) > $h) return true;
+        }
     }
     return false;
 }

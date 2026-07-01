@@ -50,4 +50,23 @@ t_contains($compiled, 'data-field="a_url"', 'first button link keys to caller a_
 t_contains($compiled, 'data-text-field="a_text"', 'first button link text keys to caller a_text');
 t_contains($compiled, 'data-field="b_url"', 'second button link keys to caller b_url (no collision)');
 
+// --- staleness: a compiled block is stale after its component changes ---
+$cacheDir = sys_get_temp_dir() . '/bcms-stale-' . getmypid();
+@array_map('unlink', glob($cacheDir . '/*.php') ?: []);
+$c2 = new Compiler($cacheDir, $base);
+$promoFile = bcms_block_file($base, 'promo');
+$btnFile   = bcms_component_file($base, 'atoms/button');
+$compiledPath = $c2->compile($promoFile);                 // compiles fresh
+$firstMtime = filemtime($compiledPath);
+touch($compiledPath, time() - 10);                        // pretend compiled 10s ago
+touch($btnFile, time());                                  // component edited "now"
+clearstatcache();
+$c2->compile($promoFile);                                 // should recompile
+t_ok(filemtime($compiledPath) > time() - 5, 'block recompiles after its component changes');
+
+// --- staleness: page.json cache stale when a used component changes ---
+t_ok(function_exists('bcms_block_component_refs'), 'component-ref walker exists');
+$refs = bcms_block_component_refs($base, $promoFile);
+t_ok(in_array($btnFile, $refs, true), 'promo block reports atoms/button as a component dep');
+
 t_done();
