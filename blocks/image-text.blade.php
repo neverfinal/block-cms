@@ -19,8 +19,6 @@
     .bc-imgtext__media img{display:block;width:100%;height:auto}
     .bc-imgtext__heading{font-family:var(--theme-font-serif);margin:0 0 16px;font-size:2rem;line-height:1.18;font-weight:600;letter-spacing:-.01em}
     .bc-imgtext__body{margin:0 0 24px;font-size:1.07rem;line-height:1.7;color:var(--theme-muted)}
-    .bc-imgtext__link a{display:inline-flex;align-items:center;gap:8px;font-weight:600;text-decoration:none;color:var(--theme-accent-strong)}
-    .bc-imgtext__link a:hover{color:var(--theme-accent)}
     @media (max-width:760px){
       .bc-imgtext__inner{grid-template-columns:1fr;gap:28px;padding:56px 20px}
     }
@@ -32,7 +30,7 @@
     <div class="bc-imgtext__text">
       <h2 class="bc-imgtext__heading">{{ $heading }}</h2>
       <div class="bc-imgtext__body">@rich($body)</div>
-      <span class="bc-imgtext__link">@link($link_text, $link_url)</span>
+      @component('atoms/link-arrow', ['label' => $link_text, 'url' => $link_url])
     </div>
   </div>
 </section>

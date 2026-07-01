@@ -81,7 +81,10 @@ $html = bcms_render_doc($rr, $root, $doc);
 t_contains($html, 'Start', 'first cta button text rendered');
 t_contains($html, 'Again', 'second cta button text rendered');
 t_eq(substr_count($html, 'class="bc-btn"'), 2, 'each cta instance renders its own button markup');
-t_eq(substr_count($html, '.bc-btn > a'), 1, 'button style emitted once per page even though registry was pre-dirtied (proves bcms_render_doc resets)');
+// Count the base rule (`.bc-btn > a {`) rather than the bare selector, so the
+// assertion stays robust as the atom gains :hover / :focus-visible rules that
+// reuse the selector. One occurrence == the component's <style> emitted once.
+t_eq(substr_count($html, '.bc-btn > a {'), 1, 'button style emitted once per page even though registry was pre-dirtied (proves bcms_render_doc resets)');
 
 // I1: a styled component inside an EMPTY @foreach must not emit its style inside
 // the inert <template> skeleton, and must not consume the once-token for later uses.
