@@ -10,6 +10,26 @@
 // Cap on nested-block render/save recursion (guards against cyclic page data).
 const BCMS_MAX_DEPTH = 10;
 
+// Per-page component-style dedup. A component's scoped <style> is emitted once
+// per page render (guarded by bcms_style_once), no matter how many instances
+// include it. Reset at the start of each page render (bcms_render_doc). Each web
+// request starts with an empty registry, so isolated single-block renders
+// (GET /api/block) still emit their component styles.
+function bcms_style_once(string $ref): bool
+{
+    if (!isset($GLOBALS['__bcms_styles_seen']) || !is_array($GLOBALS['__bcms_styles_seen'])) {
+        $GLOBALS['__bcms_styles_seen'] = [];
+    }
+    if (isset($GLOBALS['__bcms_styles_seen'][$ref])) return false;
+    $GLOBALS['__bcms_styles_seen'][$ref] = true;
+    return true;
+}
+
+function bcms_style_reset(): void
+{
+    $GLOBALS['__bcms_styles_seen'] = [];
+}
+
 // Render one nested block ({block,data}) using the active render context. Returns
 // '' for an invalid ref, a missing template, or beyond BCMS_MAX_DEPTH (the
 // Renderer enforces depth; an unknown ctx also yields '').
@@ -50,6 +70,14 @@ function bcms_block_file(string $base, string $name): string
 function bcms_layout_file(string $base, string $name): string
 {
     return $base . '/layouts/' . $name . '.blade.php';
+}
+
+// Author-time components live at components/<ref>.blade.php (ref may be nested,
+// e.g. atoms/button). They are included by blocks via @component, never in the
+// picker and never editor-droppable.
+function bcms_component_file(string $base, string $ref): string
+{
+    return $base . '/components/' . $ref . '.blade.php';
 }
 
 // Available block refs, sorted: flat blocks and one level of group subfolders.
