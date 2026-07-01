@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/lib.php';
-t_boot(dirname(__DIR__, 2));        // project root: real blocks + default layout
+t_boot(dirname(__DIR__, 2) . '/site');   // authored user-land: real blocks + default layout under site/
 require_once __DIR__ . '/../engine/lint.php';
 $base = $GLOBALS['T_BASE'];
 

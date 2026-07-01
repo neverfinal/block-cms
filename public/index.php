@@ -1,8 +1,9 @@
 <?php
 declare(strict_types=1);
 
-// Front controller. The CMS engine lives in cms/; user content (blocks,
-// layouts, pages, media, config.php) lives here at the project root.
+// Front controller. The CMS engine lives in cms/; authored user content
+// (blocks, layouts, components, pages) lives in site/, with config.php at the
+// project root and uploaded media under public/media.
 
 // Built-in server: serve existing static files (assets/*, media/*, …)
 // directly so they don't route through PHP.

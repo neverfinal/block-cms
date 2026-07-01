@@ -17,18 +17,26 @@ first before writing anything under `pages/`.
 
 ```
 block-cms/
-  public/      DocumentRoot — the only web-exposed directory
-    index.php    front controller
-    theme.css    site design tokens (CSS custom properties)
-    media/       uploaded files (images, etc.)
-    assets/      built editor.js + editor.css
-  blocks/      YOU author these: reusable content blocks (devs write them)
-  layouts/     YOU author these: page templates (the html/head/body shell)
-  components/  YOU author these: reusable partials (atoms/molecules) included by blocks
-  pages/       content as data: one page.json (+ index.html cache) per page
-  config.php   edit password  (private — not under public/)
-  cms/         the engine. Do not edit this for content work.
+  public/          DocumentRoot — the only web-exposed directory
+    index.php        front controller
+    theme.css        site design tokens (CSS custom properties)
+    media/           uploaded files (images, etc.)
+    assets/          built editor.js + editor.css
+  site/            YOU author everything here — the whole authored site:
+    blocks/          reusable content blocks (devs write them)
+    layouts/         page templates (the html/head/body shell)
+    components/      reusable partials (atoms/molecules) included by blocks
+    pages/           content as data: one page.json (+ index.html cache) per page
+  config.php       edit password  (private — not under public/, not under site/)
+  cms/             the engine. Do not edit this for content work.
 ```
+
+Everything you author lives under **`site/`**: blocks, layouts, components, and
+pages. **Paths in this guide are written relative to `site/`** — e.g.
+`blocks/<name>.blade.php` means `site/blocks/<name>.blade.php`,
+`components/<ref>.blade.php` means `site/components/<ref>.blade.php`. Only
+`config.php` (project root), `public/theme.css`, and `public/media/` sit outside
+`site/`.
 
 Three things you create: **blocks**, **layouts**, and **pages**. Blocks and
 layouts are Blade-flavoured templates (`*.blade.php`) you write. Pages are
@@ -391,9 +399,9 @@ Every page is a folder containing `page.json` (the content) plus a derived
 `index.html` cache:
 
 ```
-pages/page.json              ->  /
-pages/about/page.json        ->  /about
-pages/about/team/page.json   ->  /about/team
+site/pages/page.json              ->  /
+site/pages/about/page.json        ->  /about
+site/pages/about/team/page.json   ->  /about/team
 ```
 
 `page.json` is the source of truth:
@@ -547,8 +555,9 @@ procedure.
 
 ### What an upgrade MUST NOT touch (your site — never overwrite)
 
-- `blocks/**`, `layouts/**` — your templates
-- `pages/**` — your content (`page.json`, `.order`, `index.html`)
+- `site/**` — your whole authored site: `site/blocks/**`, `site/layouts/**`,
+  `site/components/**` (templates) and `site/pages/**` (`page.json`, `.order`,
+  `index.html`)
 - `public/media/**` — your uploads
 - `public/theme.css` — your design tokens
 - `config.php` — your password and settings
@@ -565,8 +574,8 @@ procedure.
 4. **Read its `cms/UPDATE.md` if present and follow it.**
 5. Copy the "MAY replace" files/dirs from the new version over the local ones.
    Do **not** copy anything from the "MUST NOT touch" list.
-6. Apply any data migrations the `UPDATE.md` calls for (e.g. `pages/**/page.json`
-   shape changes). Only touch `pages/` when the upgrade explicitly requires it.
+6. Apply any data migrations the `UPDATE.md` calls for (e.g. `site/pages/**/page.json`
+   shape changes). Only touch `site/pages/` when the upgrade explicitly requires it.
 7. Rebuild the editor if the source changed: `cd cms && npm install && npm run build`.
 8. Clear the cache: remove `cms/cache/*` (keep `cms/cache/.gitkeep`).
 9. Verify: run the engine tests (`for f in cms/tests/*_test.php; do php "$f"; done`,

@@ -69,7 +69,7 @@ $refs = bcms_block_component_refs($base, $promoFile);
 t_ok(in_array($btnFile, $refs, true), 'promo block reports atoms/button as a component dep');
 
 // --- shipped cta block renders its button once, keyed for round-trip ---
-$root = dirname(__DIR__, 2);
+$root = dirname(__DIR__, 2) . '/site';   // authored templates live under site/
 $rc = new Compiler(sys_get_temp_dir() . '/bcms-cta-cache', $root);
 $rr = new Renderer($rc, $root);
 bcms_style_once('atoms/button');  // pre-dirty: bcms_render_doc must reset the registry itself
