@@ -4,10 +4,12 @@
 class Compiler
 {
     private string $cacheDir;
+    private ?string $base;
 
-    public function __construct(string $cacheDir)
+    public function __construct(string $cacheDir, ?string $base = null)
     {
         $this->cacheDir = rtrim($cacheDir, '/');
+        $this->base = $base !== null ? rtrim($base, '/') : null;
         if (!is_dir($this->cacheDir)) {
             mkdir($this->cacheDir, 0775, true);
         }
@@ -32,6 +34,21 @@ class Compiler
 
         // 1. Strip comments.
         $s = preg_replace('/\{\{--.*?--\}\}/s', '', $s);
+
+        // 1b. Expand @component includes first, so any editable directives inside
+        // a component compile against the caller's scope (field keys derive from
+        // the caller's prop expressions and round-trip into the block's data bag).
+        // Each component <style> is hoisted behind a per-page bcms_style_once guard.
+        if ($this->base !== null) {
+            $s = bcms_expand_components(
+                $this->base,
+                $s,
+                static function (string $ref, string $style): string {
+                    return '<?php if (bcms_style_once(' . var_export($ref, true) . ')): ?>'
+                        . $style . '<?php endif; ?>';
+                }
+            );
+        }
 
         // 2. Extract @defaults([ ... ]).
         $defaults = '[]';

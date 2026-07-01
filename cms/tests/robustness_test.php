@@ -9,7 +9,7 @@ $base = $GLOBALS['T_BASE'];
 // bcms_sanitize_blocks (save path) keeps a top-level group block; the renderer
 // must render it too, or the saved block silently never appears.
 // ---------------------------------------------------------------------------
-$c = new Compiler(sys_get_temp_dir() . '/bcms-rob-cache');
+$c = new Compiler(sys_get_temp_dir() . '/bcms-rob-cache', $base);
 $r = new Renderer($c, $base);
 $doc = ['layout' => 'default', 'title' => 'X', 'meta' => [], 'blocks' => [
     ['block' => 'content/headline', 'data' => ['text' => 'Toplevel group block']],

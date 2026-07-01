@@ -80,6 +80,95 @@ function bcms_component_file(string $base, string $ref): string
     return $base . '/components/' . $ref . '.blade.php';
 }
 
+// Split $s on top-level occurrences of $sep, ignoring separators inside (), [],
+// {} or quotes. $limit>0 caps the number of pieces (like explode's limit).
+function bcms_split_top_level(string $s, string $sep, int $limit = 0): array
+{
+    $out = []; $buf = ''; $depth = 0; $q = ''; $n = strlen($s); $sl = strlen($sep);
+    for ($i = 0; $i < $n; $i++) {
+        $ch = $s[$i];
+        if ($q !== '') { $buf .= $ch; if ($ch === $q && ($i === 0 || $s[$i - 1] !== '\\')) $q = ''; continue; }
+        if ($ch === '"' || $ch === "'") { $q = $ch; $buf .= $ch; continue; }
+        if (strpos('([{', $ch) !== false) { $depth++; $buf .= $ch; continue; }
+        if (strpos(')]}', $ch) !== false) { $depth--; $buf .= $ch; continue; }
+        if ($depth === 0 && ($limit === 0 || count($out) < $limit - 1) && substr($s, $i, $sl) === $sep) {
+            $out[] = $buf; $buf = ''; $i += $sl - 1; continue;
+        }
+        $buf .= $ch;
+    }
+    $out[] = $buf;
+    return $out;
+}
+
+// Parse a component props array literal ['k' => expr, ...] into [k => 'expr'],
+// where expr is the caller's raw PHP expression (a $var, $arr['k'], literal, …).
+function bcms_parse_props(string $literal): array
+{
+    $literal = trim($literal);
+    if ($literal === '' || $literal[0] !== '[' || substr($literal, -1) !== ']') return [];
+    $inner = substr($literal, 1, -1);
+    $props = [];
+    foreach (bcms_split_top_level($inner, ',') as $entry) {
+        $entry = trim($entry);
+        if ($entry === '') continue;
+        $kv = bcms_split_top_level($entry, '=>', 2);
+        if (count($kv) !== 2) continue;
+        if (preg_match('/^[\'"](\w+)[\'"]$/', trim($kv[0]), $km)) {
+            $props[$km[1]] = trim($kv[1]);
+        }
+    }
+    return $props;
+}
+
+// Expand @component('ref', [props]) includes: resolve the component file,
+// substitute each $prop token with the caller's expression, splice the markup
+// inline, and hand each extracted <style> to $onStyle. Recurses into nested
+// components; caps at BCMS_MAX_DEPTH so a cyclic include can't loop forever.
+function bcms_expand_components(string $base, string $src, callable $onStyle, int $depth = 0): string
+{
+    if ($depth > BCMS_MAX_DEPTH) return '';
+    return (string)preg_replace_callback(
+        '/@component\s*\(\s*[\'"]([^\'"]+)[\'"]\s*(?:,\s*(\[(?:[^\[\]]++|(?2))*\]))?\s*\)/s',
+        static function ($m) use ($base, $onStyle, $depth) {
+            $ref = $m[1];
+            if (!bcms_valid_component_ref($ref)) return '';
+            $file = bcms_component_file($base, $ref);
+            if (!is_file($file)) return '';
+            $body = (string)file_get_contents($file);
+
+            // Pull out top-level <style> blocks; the caller ($onStyle) decides how
+            // they render (compiler guards them, lint drops them).
+            $styles = [];
+            $markup = (string)preg_replace_callback(
+                '/<style\b[^>]*>.*?<\/style>/is',
+                static function ($sm) use (&$styles) { $styles[] = $sm[0]; return ''; },
+                $body
+            );
+
+            // Substitute props: replace each $key token with its caller expression
+            // in a single pass (longest key first so $ab isn't shadowed by $a).
+            $props = bcms_parse_props($m[2] ?? '');
+            if ($props) {
+                $keys = array_keys($props);
+                usort($keys, static fn($a, $b) => strlen($b) <=> strlen($a));
+                $alt  = implode('|', array_map(static fn($k) => preg_quote($k, '/'), $keys));
+                $markup = (string)preg_replace_callback(
+                    '/\$(' . $alt . ')\b/',
+                    static fn($vm) => $props[$vm[1]],
+                    $markup
+                );
+            }
+
+            // Recurse into nested @component includes, then prepend styles.
+            $markup = bcms_expand_components($base, $markup, $onStyle, $depth + 1);
+            $out = '';
+            foreach ($styles as $style) $out .= $onStyle($ref, $style);
+            return $out . $markup;
+        },
+        $src
+    );
+}
+
 // Available block refs, sorted: flat blocks and one level of group subfolders.
 function bcms_block_names(string $base): array
 {

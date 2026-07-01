@@ -2,7 +2,7 @@
 require __DIR__ . '/lib.php';
 t_boot(__DIR__ . '/fixtures');
 $base = $GLOBALS['T_BASE'];
-$c = new Compiler(sys_get_temp_dir() . '/bcms-test-cache');
+$c = new Compiler(sys_get_temp_dir() . '/bcms-test-cache', $base);
 $r = new Renderer($c, $base);
 
 // Render a panel containing a headline + a grouped stat card.

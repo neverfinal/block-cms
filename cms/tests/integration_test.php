@@ -2,7 +2,7 @@
 require __DIR__ . '/lib.php';
 t_boot(dirname(__DIR__, 2));        // project root (has blocks/ + layouts/)
 $base = $GLOBALS['T_BASE'];
-$c = new Compiler(sys_get_temp_dir() . '/bcms-int-cache');
+$c = new Compiler(sys_get_temp_dir() . '/bcms-int-cache', $base);
 $r = new Renderer($c, $base);
 
 $doc = [
