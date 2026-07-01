@@ -132,8 +132,9 @@ if ($path === '/api/page/delete' && $method === 'POST') {
         bcms_json(['error' => 'not found'], 404);
     }
     $dir = dirname(bcms_page_file($BASE, $slug));
-    @unlink(bcms_page_doc_file($BASE, $slug));   // canonical data
-    @unlink(bcms_page_file($BASE, $slug));       // derived cache
+    @unlink(bcms_page_doc_file($BASE, $slug));            // canonical data
+    @unlink(bcms_page_doc_file($BASE, $slug) . '.bak');   // recovery backup
+    @unlink(bcms_page_file($BASE, $slug));                // derived cache
     $hasChildren = (bool)(glob($dir . '/*', GLOB_ONLYDIR) ?: []);
     if (!$hasChildren) {
         @unlink($dir . '/.order');

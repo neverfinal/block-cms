@@ -1,5 +1,7 @@
 /cms/cache/*
 !/cms/cache/.gitkeep
+# Per-page recovery backups written on save (last-good page.json); transient.
+page.json.bak
 /cms/node_modules
 npm-debug.log*
 /docs/

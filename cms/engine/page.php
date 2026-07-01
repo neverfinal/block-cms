@@ -98,9 +98,21 @@ function bcms_save_doc(string $base, string $slug, array $doc): bool
     $f   = bcms_page_doc_file($base, $slug);
     $dir = dirname($f);
     if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) return false;
-    $tmp = $f . '.tmp';
     $json = json_encode($doc, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    if ($json === false || file_put_contents($tmp, $json) === false) return false;
+    if ($json === false) return false;
+    // Per-process temp name so two concurrent saves of the same page never write
+    // the same file (a double-clicked Save would otherwise corrupt page.json).
+    $tmp = $f . '.' . getmypid() . '.tmp';
+    if (file_put_contents($tmp, $json) === false) {
+        @unlink($tmp);
+        return false;
+    }
+    // Keep the last good version next to the data so a bad save (empty payload,
+    // editor glitch, accidental wipe) is recoverable: page.json.bak is the prior
+    // content. Best-effort — never block the save on the backup.
+    if (is_file($f)) {
+        @copy($f, $f . '.bak');
+    }
     return rename($tmp, $f);
 }
 
@@ -167,7 +179,10 @@ function bcms_render_doc(Renderer $renderer, string $base, array $doc): string
     $parts = [];
     foreach (($doc['blocks'] ?? []) as $b) {
         $name = is_array($b) ? ($b['block'] ?? '') : '';
-        if (!bcms_valid_slug((string)$name)) continue;
+        // Accept any valid block ref (flat or group/name) — the same set the
+        // save-path sanitizer keeps — so a stored block never silently fails to
+        // render here.
+        if (!bcms_valid_block_ref((string)$name)) continue;
         $file = bcms_block_file($base, $name);
         if (!is_file($file)) continue;
         $data = (is_array($b) && isset($b['data']) && is_array($b['data'])) ? $b['data'] : [];

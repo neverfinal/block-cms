@@ -121,7 +121,10 @@ wraps the `@foreach` — the items will flow as its children.
 ## Included blocks
 
 A clean, neutral starter set, all editable inline and self-contained (each
-block carries its own scoped styles, no shared design tokens):
+block carries its own scoped styles). General visual decisions (color, font,
+spacing, radius, container width) read shared design tokens from
+`public/theme.css` so the whole site re-themes from one file — see
+[AGENTS.md](AGENTS.md) for the token system:
 
 - `header` — site name/logo, nav links (loop), CTA
 - `hero` — eyebrow, heading, rich subtitle, call-to-action links

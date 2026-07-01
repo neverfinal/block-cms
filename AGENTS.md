@@ -326,6 +326,30 @@ converted to `page.json` on first save.
   user the new password (it gates the editor — leaving the default is a security
   hole).
 - **Slugs and path segments** are lowercase `a-z`, `0-9`, and `-` only.
+- **Only a simple `{{ $var }}` / `{{ $item['key'] }}` is a sound editable field.**
+  Every `{{ … }}` becomes an editable text field keyed by its last `$var` or
+  `['key']`. A computed interpolation like `{{ strtoupper($x) }}` or
+  `{{ date('Y') }}` still becomes editable but its key can't round-trip — output
+  computed values with non-editable `<?= e(…) ?>` instead. Two editable fields in
+  the same scope must not share a key (the second overwrites the first on save),
+  and an `@options` key must not equal a field/loop/slot name in the same block.
+- **A loop item's root element must keep its `class="bcms-item"`** (the compiler
+  adds it). The editor only saves loop items carrying that class; drop it and new
+  items render but vanish on save.
+
+## Check your blocks (and recovering a page)
+
+After authoring or editing blocks, run the engine tests — they also lint every
+block in `blocks/` for the silent data-loss mistakes above and fail loudly if a
+block would drop a user's edits:
+
+```bash
+for f in cms/tests/*_test.php; do php "$f"; done   # each prints pass=N fail=0
+```
+
+If a save ever goes wrong (a bad edit, an accidental wipe), the previous good
+version of a page is kept next to it as `pages/<path>/page.json.bak`. To restore,
+copy it back over `page.json`; the page re-renders on the next request.
 
 ## Quick start
 

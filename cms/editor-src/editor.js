@@ -135,7 +135,8 @@ import Link from '@tiptap/extension-link';
       var add = this.barBtn('add', 'Add block', () => this.openBlockPicker(add, null), 'create');
       add.classList.add('bcms-keep');
       bar.appendChild(add);
-      bar.appendChild(this.barBtn('save', 'Save', () => this.save(), 'primary'));
+      this.saveBtn = this.barBtn('save', 'Save', () => this.save(), 'primary');
+      bar.appendChild(this.saveBtn);
       bar.appendChild(this.barBtn('logout', 'Log out', () => { location.href = '/logout'; }));
       this.root.appendChild(bar);
 
@@ -437,7 +438,7 @@ import Link from '@tiptap/extension-link';
           var fd = new FormData(); fd.append('slug', full);
           fetch('/api/page', { method: 'POST', body: fd }).then(function (r) { return r.json(); }).then(function (jr) {
             if (jr.url) location.href = jr.url; else self.setStatus(jr.error || 'create error');
-          });
+          }).catch(function () { self.setStatus('could not create page — connection error'); });
         }
       });
       setTimeout(function () { nameInput.focus(); }, 40);
@@ -457,7 +458,7 @@ import Link from '@tiptap/extension-link';
           var cur = self.currentSlug();
           if (cur === node.path || cur.indexOf(node.path + '/') === 0) location.href = jr.url || ('/' + to + '?edit=1');
           else self.refreshTree();
-        });
+        }).catch(function () { self.setStatus('could not rename — connection error'); });
       });
     }
 
@@ -471,7 +472,7 @@ import Link from '@tiptap/extension-link';
           if (jr.error) { self.setStatus(jr.error); return; }
           if (self.currentSlug() === node.path) location.href = '/?edit=1';
           else self.refreshTree();
-        });
+        }).catch(function () { self.setStatus('could not delete — connection error'); });
       });
     }
 
@@ -1153,7 +1154,7 @@ import Link from '@tiptap/extension-link';
         node.scrollIntoView({ behavior: 'smooth', block: 'center' });
         this.markDirty();
         this.reposition();
-      });
+      }).catch(() => this.setStatus('could not add block — connection error'));
     }
 
     insertBlock(name, after) {
@@ -1170,7 +1171,7 @@ import Link from '@tiptap/extension-link';
         node.scrollIntoView({ behavior: 'smooth', block: 'center' });
         this.updateEmptyState();
         this.markDirty();
-      });
+      }).catch(() => this.setStatus('could not add block — connection error'));
     }
 
     // "Add after" the selected block: into its enclosing slot when nested,
@@ -1289,7 +1290,8 @@ import Link from '@tiptap/extension-link';
       var fd = new FormData(); fd.append('file', file);
       this.setStatus('uploading…');
       return fetch('/api/upload', { method: 'POST', body: fd }).then((r) => r.json())
-        .then((j) => { this.setStatus(j.url ? '' : (j.error || 'upload error')); return j.url; });
+        .then((j) => { this.setStatus(j.url ? '' : (j.error || 'upload error')); return j.url; })
+        .catch(() => { this.setStatus('upload failed — connection error'); return null; });
     }
 
     // ---- save -------------------------------------------------------------
@@ -1310,7 +1312,10 @@ import Link from '@tiptap/extension-link';
     serializeBlock(el) {
       var data = this.extractData(el);
       (this.readBlockOptions(el) || []).forEach((opt) => {
-        if (opt && opt.key) data[opt.key] = this.optionValue(el, opt);
+        // If an option key collides with an editable field key, keep the edited
+        // content rather than overwriting it with the option value (the linter
+        // flags such templates; this keeps the user's text either way).
+        if (opt && opt.key && !(opt.key in data)) data[opt.key] = this.optionValue(el, opt);
       });
       return { block: el.getAttribute('data-block'), data: data };
     }
@@ -1376,20 +1381,45 @@ import Link from '@tiptap/extension-link';
     }
 
     save() {
+      if (this._saving) return;                 // ignore double-clicks / rapid re-saves
+      this._saving = true;
+      if (this.saveBtn) this.saveBtn.disabled = true;
       this.closeFloaters();
       this.hideRichBar();
       this.setStatus('saving…');
+      var self = this;
       var doc = {
         layout: this.layout || 'default',
         title: this.title || 'Untitled',
         meta: this.meta || {},
         blocks: this.serializeBlocks()
       };
+      // On any failure the edits stay in the DOM and the page stays dirty, so
+      // nothing is lost — but a non-technical user won't notice a quiet status
+      // change, so hard failures also raise a blocking alert that says the work
+      // was NOT saved and is still here.
       fetch('/api/save?slug=' + encodeURIComponent(slug), {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc)
-      }).then((r) => r.json())
-        .then((j) => { if (j.ok) this.markClean(); this.setStatus(j.ok ? 'saved ✓' : (j.error || 'save error')); })
-        .catch(() => this.setStatus('save failed'));
+      }).then(function (r) {
+        if (r.status === 401) {
+          self.setStatus('not saved — session expired');
+          alert('Your editing session expired, so your changes were NOT saved.\n\nYour edits are still here. Open the site in another browser tab and log in again, then come back to this tab and click Save.');
+          return null;                          // handled
+        }
+        return r.json().catch(function () { return { error: 'unexpected server response (' + r.status + ')' }; });
+      }).then(function (j) {
+        if (j === null) return;
+        if (j && j.ok) { self.markClean(); self.setStatus('saved ✓'); return; }
+        var msg = (j && j.error) ? j.error : 'unknown error';
+        self.setStatus('not saved — ' + msg);
+        alert('Your changes could NOT be saved (' + msg + ').\n\nYour edits are still here — nothing was lost. Try Save again. If it keeps failing, tell your site administrator.');
+      }).catch(function () {
+        self.setStatus('not saved — connection failed');
+        alert('Your changes could NOT be saved — the server could not be reached.\n\nYour edits are still here. Check your connection and click Save again.');
+      }).then(function () {                      // always re-enable, success or not
+        self._saving = false;
+        if (self.saveBtn) self.saveBtn.disabled = false;
+      });
     }
 
     // ---- helpers ----------------------------------------------------------
