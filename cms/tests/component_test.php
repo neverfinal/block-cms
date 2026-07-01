@@ -69,4 +69,19 @@ t_ok(function_exists('bcms_block_component_refs'), 'component-ref walker exists'
 $refs = bcms_block_component_refs($base, $promoFile);
 t_ok(in_array($btnFile, $refs, true), 'promo block reports atoms/button as a component dep');
 
+// --- shipped cta block renders its button once, keyed for round-trip ---
+$root = dirname(__DIR__, 2);
+$rc = new Compiler(sys_get_temp_dir() . '/bcms-cta-cache', $root);
+$rr = new Renderer($rc, $root);
+bcms_style_once('atoms/button');  // pre-dirty: bcms_render_doc must reset the registry itself
+$doc = ['layout'=>'default','title'=>'X','meta'=>[], 'blocks'=>[
+    ['block'=>'cta','data'=>['heading'=>'Go','cta_text'=>'Start','cta_url'=>'/x']],
+    ['block'=>'cta','data'=>['heading'=>'Go2','cta_text'=>'Again','cta_url'=>'/y']],
+]];
+$html = bcms_render_doc($rr, $root, $doc);
+t_contains($html, 'Start', 'first cta button text rendered');
+t_contains($html, 'Again', 'second cta button text rendered');
+t_eq(substr_count($html, 'class="bc-btn"'), 2, 'each cta instance renders its own button markup');
+t_eq(substr_count($html, '.bc-btn > a'), 1, 'button style emitted once per page even though registry was pre-dirtied (proves bcms_render_doc resets)');
+
 t_done();
