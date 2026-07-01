@@ -17,6 +17,10 @@ const BCMS_MAX_DEPTH = 10;
 // (GET /api/block) still emit their component styles.
 function bcms_style_once(string $ref): bool
 {
+    // Never emit or consume the once-token while rendering the inert loop-item
+    // skeleton (<template data-loop-item>) — its output is never applied, so
+    // emitting there would both hide the style and suppress the ref's later real uses.
+    if (!empty($GLOBALS['__bcms_skeleton'])) return false;
     if (!isset($GLOBALS['__bcms_styles_seen']) || !is_array($GLOBALS['__bcms_styles_seen'])) {
         $GLOBALS['__bcms_styles_seen'] = [];
     }
@@ -28,6 +32,7 @@ function bcms_style_once(string $ref): bool
 function bcms_style_reset(): void
 {
     $GLOBALS['__bcms_styles_seen'] = [];
+    $GLOBALS['__bcms_skeleton'] = false;
 }
 
 // Render one nested block ({block,data}) using the active render context. Returns

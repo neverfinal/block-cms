@@ -19,10 +19,9 @@ class Compiler
     public function compile(string $templatePath): string
     {
         $compiledPath = $this->cacheDir . '/' . md5($templatePath) . '.php';
-        $fresh = file_exists($compiledPath)
-            && filemtime($compiledPath) >= filemtime($templatePath);
+        $compiledMtime = file_exists($compiledPath) ? filemtime($compiledPath) : false;
+        $fresh = $compiledMtime !== false && $compiledMtime >= filemtime($templatePath);
         if ($fresh && $this->base !== null) {
-            $compiledMtime = filemtime($compiledPath);
             foreach (bcms_block_component_refs($this->base, $templatePath) as $dep) {
                 if (is_file($dep) && filemtime($dep) > $compiledMtime) { $fresh = false; break; }
             }
@@ -92,7 +91,8 @@ class Compiler
                     . '<div class="bcms-item"><?php ' . $fn . '(' . $itemVar . '); ?></div>'
                     . '<?php endforeach; ?>'
                     . '<template data-loop-item><div class="bcms-item"><?php '
-                    . $fn . '([]); ?></div></template>'
+                    . '$GLOBALS[\'__bcms_skeleton\'] = true; ' . $fn . '([]); $GLOBALS[\'__bcms_skeleton\'] = false; '
+                    . '?></div></template>'
                     . '</div>';
             },
             $s

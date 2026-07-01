@@ -59,7 +59,7 @@ There are three separate style layers. Keep them separate.
    follows. Hard-code a literal only for a value that is genuinely one-off to that
    block; if the same literal repeats across blocks, promote it to a token in
    `theme.css`. Component styles follow the same scoped-prefix + `--theme-*` rule
-   and are hoisted once per page — see "Reusable components" below.
+   and are emitted once per page — see "Reusable components" below.
 3. **Global and base styles live in the layout.** The layout `<head>` links
    `theme.css`, then holds the reset, base typography, web fonts, and any
    site-wide rules (which themselves read the tokens). It must also keep the loop

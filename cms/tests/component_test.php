@@ -57,7 +57,6 @@ $c2 = new Compiler($cacheDir, $base);
 $promoFile = bcms_block_file($base, 'promo');
 $btnFile   = bcms_component_file($base, 'atoms/button');
 $compiledPath = $c2->compile($promoFile);                 // compiles fresh
-$firstMtime = filemtime($compiledPath);
 touch($compiledPath, time() - 10);                        // pretend compiled 10s ago
 touch($btnFile, time());                                  // component edited "now"
 clearstatcache();
@@ -83,5 +82,22 @@ t_contains($html, 'Start', 'first cta button text rendered');
 t_contains($html, 'Again', 'second cta button text rendered');
 t_eq(substr_count($html, 'class="bc-btn"'), 2, 'each cta instance renders its own button markup');
 t_eq(substr_count($html, '.bc-btn > a'), 1, 'button style emitted once per page even though registry was pre-dirtied (proves bcms_render_doc resets)');
+
+// I1: a styled component inside an EMPTY @foreach must not emit its style inside
+// the inert <template> skeleton, and must not consume the once-token for later uses.
+bcms_style_reset();
+$lc = new Compiler(sys_get_temp_dir() . '/bcms-loop-cache', $base);
+$lr = new Renderer($lc, $base);
+$emptyHtml = $lr->render(bcms_block_file($base, 'looped-badge'), ['items' => []]);
+t_eq(substr_count($emptyHtml, '.bc-badge'), 0, 'empty loop emits no component style (skeleton suppressed, not inside <template>)');
+// same page render (no reset between): a real, non-loop use of the same component still emits its style
+$userHtml = $lr->render(bcms_block_file($base, 'badge-user'), ['t' => 'Hi']);
+t_ok(strpos($userHtml, '.bc-badge') !== false, 'later real use still emits style (empty loop did not consume the once-token)');
+// non-empty loop: style still emitted exactly once, and NOT only inside <template>
+bcms_style_reset();
+$fullHtml = $lr->render(bcms_block_file($base, 'looped-badge'), ['items' => [['label' => 'A'], ['label' => 'B']]]);
+t_eq(substr_count($fullHtml, '.bc-badge'), 1, 'non-empty loop emits component style exactly once');
+$beforeTemplate = explode('<template', $fullHtml)[0];
+t_ok(strpos($beforeTemplate, '.bc-badge') !== false, 'the emitted style is in a real .bcms-item, not only in the <template> skeleton');
 
 t_done();
