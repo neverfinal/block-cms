@@ -68,6 +68,51 @@ t_ok(function_exists('bcms_block_component_refs'), 'component-ref walker exists'
 $refs = bcms_block_component_refs($base, $promoFile);
 t_ok(in_array($btnFile, $refs, true), 'promo block reports atoms/button as a component dep');
 
+// The dep walk must ignore an example @component written in a doc comment — a
+// real render never sees it, so it must not invalidate this block and its pages.
+$cmtDir = sys_get_temp_dir() . '/bcms-cmt-' . getmypid();
+@mkdir($cmtDir . '/blocks', 0777, true);
+@mkdir($cmtDir . '/components/atoms', 0777, true);
+file_put_contents($cmtDir . '/components/atoms/real.blade.php', '<i>{{ $r }}</i>');
+file_put_contents($cmtDir . '/components/atoms/mentioned.blade.php', '<b>{{ $m }}</b>');
+file_put_contents($cmtDir . '/blocks/doc.blade.php',
+    "{{-- see also @component('atoms/mentioned', ['m' => \$x]) --}}"
+    . "<section data-block=\"doc\">@component('atoms/real', ['r' => \$y])</section>");
+$docRefs = bcms_block_component_refs($cmtDir, $cmtDir . '/blocks/doc.blade.php');
+t_ok(in_array($cmtDir . '/components/atoms/real.blade.php', $docRefs, true), 'real include is a dep');
+t_ok(!in_array($cmtDir . '/components/atoms/mentioned.blade.php', $docRefs, true),
+    'component named only in a doc comment is NOT a dep (no false invalidation)');
+
+// --- staleness: a LAYOUT's components must invalidate the cached index.html ---
+// The Compiler expands @component in a layout exactly as in a block, so a layout
+// component edit has to re-render pages the same way a block component edit does.
+$lb = sys_get_temp_dir() . '/bcms-layoutdep-' . getmypid();
+@mkdir($lb . '/layouts', 0777, true);
+@mkdir($lb . '/components/atoms', 0777, true);
+@mkdir($lb . '/pages', 0777, true);
+$markFile = $lb . '/components/atoms/mark.blade.php';
+file_put_contents($lb . '/layouts/default.blade.php',
+    "<html><body>@component('atoms/mark', ['m' => \$title])<div data-bcms-content>{!! \$content !!}</div></body></html>");
+file_put_contents($markFile, '<span>{{ $m }}</span>');
+file_put_contents($lb . '/pages/page.json', '{"layout":"default","title":"X","meta":[],"blocks":[]}');
+file_put_contents($lb . '/pages/index.html', '<html>cached</html>');
+$pageDoc = ['layout' => 'default', 'title' => 'X', 'meta' => [], 'blocks' => []];
+
+// Everything older than the cache -> fresh.
+$now = time();
+touch($lb . '/pages/page.json', $now - 100);
+touch($lb . '/layouts/default.blade.php', $now - 100);
+touch($markFile, $now - 100);
+touch($lb . '/pages/index.html', $now - 50);
+clearstatcache();
+t_ok(bcms_doc_html_stale($lb, '', $pageDoc) === false, 'cache fresh when layout + its component predate it');
+
+// Touch only the layout's component -> must go stale.
+touch($markFile, $now);
+clearstatcache();
+t_ok(bcms_doc_html_stale($lb, '', $pageDoc) === true,
+    "editing a component used by the LAYOUT marks the page cache stale");
+
 // --- shipped cta block renders its button once, keyed for round-trip ---
 $root = dirname(__DIR__, 2) . '/site';   // authored templates live under site/
 $rc = new Compiler(sys_get_temp_dir() . '/bcms-cta-cache', $root);

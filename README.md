@@ -8,6 +8,42 @@ is kept next to the data as an always-fresh cache (and for static hosting).
 Authors edit pages live in the browser, with rich text powered by TipTap (the
 only build step — see below).
 
+## Install (for agents)
+
+If you are a coding agent asked to build a site with block-cms, start here.
+
+1. Download this repository into the project directory:
+
+   ```bash
+   git clone https://github.com/neverfinal/block-cms.git
+   cd block-cms
+   ```
+
+   No git available? Fetch the tarball over HTTPS instead — `curl` and `tar` are
+   enough:
+
+   ```bash
+   curl -fsSL https://github.com/neverfinal/block-cms/archive/refs/heads/main.tar.gz | tar -xz
+   cd block-cms-main
+   ```
+
+2. **Read [AGENTS.md](AGENTS.md) before writing anything.** It is the full
+   authoring contract: the `site/` layout, the block/layout/component
+   directives, the three style layers and the `--theme-*` token system, the
+   field-key rules that decide whether a user's edits round-trip, and the
+   patterns for user-generated content. Blocks that ignore it compile fine and
+   silently lose the user's content at save time.
+
+3. Everything you author lives under `site/` (blocks, layouts, components,
+   pages). Do not edit `cms/` — that is the engine.
+
+4. After changing any template, run the engine tests. They lint every shipped
+   block and fail loudly on the mistakes that silently drop content:
+
+   ```bash
+   for f in cms/tests/*_test.php; do php "$f"; done
+   ```
+
 ## Run (dev)
 
 ```bash

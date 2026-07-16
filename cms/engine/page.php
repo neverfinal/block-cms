@@ -125,6 +125,53 @@ function bcms_parse_props(string $literal): array
     return $props;
 }
 
+// Matches one @component('ref'[, [props]]) include: group 1 is the ref, group 2
+// the optional props array literal (bracket-balanced via the (?2) recursion).
+// Shared by every walker below so they all agree on what an include looks like.
+const BCMS_COMPONENT_RE = '/@component\s*\(\s*[\'"]([^\'"]+)[\'"]\s*(?:,\s*(\[(?:[^\[\]]++|(?2))*\]))?\s*\)/s';
+
+// {{-- --}} doc comments are not markup: they must be stripped before scanning a
+// template for directives, or example usage written in a comment (e.g. "include
+// it with @component('x', [...])") is mistaken for a real directive. Mirrors the
+// comment strip Compiler::compileString and bcms_lint_block_source already do.
+function bcms_strip_comments(string $src): string
+{
+    return (string)preg_replace('/\{\{--.*?--\}\}/s', '', $src);
+}
+
+// Load a component's source as [markup, styles]: doc comments dropped, top-level
+// <style> blocks lifted out so callers can place them (the compiler guards them
+// behind a once-token, lint discards them — they carry no fields or props).
+function bcms_component_body(string $file): array
+{
+    $body   = bcms_strip_comments((string)file_get_contents($file));
+    $styles = [];
+    $markup = (string)preg_replace_callback(
+        '/<style\b[^>]*>.*?<\/style>/is',
+        static function ($sm) use (&$styles) { $styles[] = $sm[0]; return ''; },
+        $body
+    );
+    return [$markup, $styles];
+}
+
+// The prop names a component's markup requires: every $var it reads, minus the
+// ones its own @foreach binds locally. A caller must supply all of them —
+// components have no @defaults, so an omitted prop leaves the component's bare
+// $var spliced into the caller, where it compiles into a phantom editable field
+// on the *block* that is undefined at render. bcms_lint_component_props warns.
+function bcms_component_required_props(string $markup): array
+{
+    $bound = [];
+    if (preg_match_all('/@foreach\s*\(\s*.+?\s+as\s+\$(\w+)\s*\)/s', $markup, $bm)) {
+        $bound = $bm[1];
+    }
+    $vars = [];
+    if (preg_match_all('/\$(\w+)\b/', $markup, $vm)) {
+        $vars = $vm[1];
+    }
+    return array_values(array_diff(array_unique($vars), $bound));
+}
+
 // Expand @component('ref', [props]) includes: resolve the component file,
 // substitute each $prop token with the caller's expression, splice the markup
 // inline, and hand each extracted <style> to $onStyle. Recurses into nested
@@ -133,28 +180,13 @@ function bcms_expand_components(string $base, string $src, callable $onStyle, in
 {
     if ($depth > BCMS_MAX_DEPTH) return '';
     return (string)preg_replace_callback(
-        '/@component\s*\(\s*[\'"]([^\'"]+)[\'"]\s*(?:,\s*(\[(?:[^\[\]]++|(?2))*\]))?\s*\)/s',
+        BCMS_COMPONENT_RE,
         static function ($m) use ($base, $onStyle, $depth) {
             $ref = $m[1];
             if (!bcms_valid_component_ref($ref)) return '';
             $file = bcms_component_file($base, $ref);
             if (!is_file($file)) return '';
-            $body = (string)file_get_contents($file);
-            // Strip the component's own {{-- --}} doc comments before scanning for
-            // nested @component/@link/etc — otherwise example usage written in a
-            // doc comment (e.g. "@component('x', [...])") is mistaken for a real
-            // directive. Mirrors the comment-stripping Compiler::compileString and
-            // bcms_lint_block_source already do for top-level template source.
-            $body = (string)preg_replace('/\{\{--.*?--\}\}/s', '', $body);
-
-            // Pull out top-level <style> blocks; the caller ($onStyle) decides how
-            // they render (compiler guards them, lint drops them).
-            $styles = [];
-            $markup = (string)preg_replace_callback(
-                '/<style\b[^>]*>.*?<\/style>/is',
-                static function ($sm) use (&$styles) { $styles[] = $sm[0]; return ''; },
-                $body
-            );
+            [$markup, $styles] = bcms_component_body($file);
 
             // Substitute props: replace each $key token with its caller expression
             // in a single pass (longest key first so $ab isn't shadowed by $a).
@@ -290,8 +322,12 @@ function bcms_sanitize_block_data(string $base, array $data, int $depth): array
 function bcms_block_component_refs(string $base, string $blockFile, array &$seen = []): array
 {
     if (!is_file($blockFile)) return array_keys($seen);
-    $src = (string)file_get_contents($blockFile);
-    if (preg_match_all('/@component\s*\(\s*[\'"]([^\'"]+)[\'"]/', $src, $m)) {
+    // Strip doc comments first, exactly as bcms_expand_components does — a real
+    // render never sees an example @component written in a comment, so neither
+    // may the dependency walk, or an unrelated component's edit would invalidate
+    // this block and every page using it.
+    $src = bcms_strip_comments((string)file_get_contents($blockFile));
+    if (preg_match_all(BCMS_COMPONENT_RE, $src, $m)) {
         foreach ($m[1] as $ref) {
             if (!bcms_valid_component_ref($ref)) continue;
             $file = bcms_component_file($base, $ref);
@@ -393,13 +429,21 @@ function bcms_doc_html_stale(string $base, string $slug, array $doc): bool
     $layoutFile = bcms_layout_file($base, $layout);
     if (is_file($layoutFile) && filemtime($layoutFile) > $h) return true;
 
+    // Collect the component deps of the layout and every block into one shared
+    // $seen set, then stat each component once. The layout is walked too: the
+    // Compiler expands @component in a layout just as in a block, so a layout's
+    // components must invalidate this page's cached html the same way.
+    $seen = [];
+    bcms_block_component_refs($base, $layoutFile, $seen);
+
     foreach (array_unique(bcms_doc_block_refs($doc['blocks'] ?? [])) as $name) {
         if (!bcms_valid_block_ref($name)) continue;
         $f = bcms_block_file($base, $name);
         if (is_file($f) && filemtime($f) > $h) return true;
-        foreach (bcms_block_component_refs($base, $f) as $cf) {
-            if (is_file($cf) && filemtime($cf) > $h) return true;
-        }
+        bcms_block_component_refs($base, $f, $seen);
+    }
+    foreach (array_keys($seen) as $cf) {
+        if (is_file($cf) && filemtime($cf) > $h) return true;
     }
     return false;
 }

@@ -13,15 +13,17 @@ function bcms_lint_block_source(string $src, ?string $base = null): array
 {
     $warnings = [];
 
-    // Expand @component includes first so field-key analysis sees the caller-keyed
-    // markers a real render would (drop component styles — they carry no fields).
-    if ($base !== null) {
-        $src = bcms_expand_components($base, $src, static fn(string $r, string $st): string => '');
-    }
-
     // Mirror the compiler's front matter handling: comments and the @defaults /
     // @options array literals are not markup and must not be scanned for fields.
-    $src = (string)preg_replace('/\{\{--.*?--\}\}/s', '', $src);
+    $src = bcms_strip_comments($src);
+
+    if ($base !== null) {
+        // Check each include against its component's body BEFORE expansion erases
+        // the @component calls, then expand so field-key analysis below sees the
+        // caller-keyed markers a real render would (styles carry no fields).
+        bcms_lint_component_props($base, $src, $warnings);
+        $src = bcms_expand_components($base, $src, static fn(string $r, string $st): string => '');
+    }
 
     $optionKeys = [];
     if (preg_match('/@options\s*\(\s*(\[(?:[^\[\]]++|(?1))*\])\s*\)/s', $src, $m)) {
@@ -80,6 +82,49 @@ function bcms_lint_block_source(string $src, ?string $base = null): array
     }
 
     return array_values(array_unique($warnings));
+}
+
+// Walk every @component include in $src and check it against the component it
+// names. Two silent content-losers live here, both invisible at author time:
+//
+//   - An omitted prop leaves the component's own $var spliced into the caller,
+//     where it compiles into a real editable field on the *block* — the user gets
+//     a phantom field that is undefined at render (empty output, PHP warning) and
+//     saves under a key no @defaults owns. Components have no @defaults, so
+//     nothing fills the gap.
+//   - An unknown or invalid ref expands to '', so the include vanishes silently.
+//
+// Recurses into each component's own includes, capped at BCMS_MAX_DEPTH like the
+// expander. Nesting needs no prop substitution: a nested include's arguments are
+// themselves $vars of the enclosing body, so they're already covered by that
+// body's own required-props check one level up.
+function bcms_lint_component_props(string $base, string $src, array &$warnings, int $depth = 0): void
+{
+    if ($depth > BCMS_MAX_DEPTH) return;
+    if (!preg_match_all(BCMS_COMPONENT_RE, $src, $ms, PREG_SET_ORDER)) return;
+
+    foreach ($ms as $m) {
+        $ref = $m[1];
+        if (!bcms_valid_component_ref($ref)) {
+            $warnings[] = "@component('$ref') — not a valid component ref (1–4 lowercase slug segments, e.g. 'atoms/button'); the include renders nothing";
+            continue;
+        }
+        $file = bcms_component_file($base, $ref);
+        if (!is_file($file)) {
+            $warnings[] = "@component('$ref') — no such component at components/$ref.blade.php; the include renders nothing";
+            continue;
+        }
+
+        [$markup] = bcms_component_body($file);
+        $provided = array_keys(bcms_parse_props($m[2] ?? ''));
+        foreach (bcms_component_required_props($markup) as $need) {
+            if (!in_array($need, $provided, true)) {
+                $warnings[] = "@component('$ref') does not pass prop '$need', which the component reads — the bare \$$need is spliced into this block and becomes an editable field '$need' that is undefined at render; pass it explicitly (components have no @defaults)";
+            }
+        }
+
+        bcms_lint_component_props($base, $markup, $warnings, $depth + 1);
+    }
 }
 
 // Collect the editable field keys declared in one scope's source, warning about
