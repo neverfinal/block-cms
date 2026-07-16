@@ -10,6 +10,31 @@
 // Cap on nested-block render/save recursion (guards against cyclic page data).
 const BCMS_MAX_DEPTH = 10;
 
+// Per-page component-style dedup. A component's scoped <style> is emitted once
+// per page render (guarded by bcms_style_once), no matter how many instances
+// include it. Reset at the start of each page render (bcms_render_doc). Each web
+// request starts with an empty registry, so isolated single-block renders
+// (GET /api/block) still emit their component styles.
+function bcms_style_once(string $ref): bool
+{
+    // Never emit or consume the once-token while rendering the inert loop-item
+    // skeleton (<template data-loop-item>) — its output is never applied, so
+    // emitting there would both hide the style and suppress the ref's later real uses.
+    if (!empty($GLOBALS['__bcms_skeleton'])) return false;
+    if (!isset($GLOBALS['__bcms_styles_seen']) || !is_array($GLOBALS['__bcms_styles_seen'])) {
+        $GLOBALS['__bcms_styles_seen'] = [];
+    }
+    if (isset($GLOBALS['__bcms_styles_seen'][$ref])) return false;
+    $GLOBALS['__bcms_styles_seen'][$ref] = true;
+    return true;
+}
+
+function bcms_style_reset(): void
+{
+    $GLOBALS['__bcms_styles_seen'] = [];
+    $GLOBALS['__bcms_skeleton'] = false;
+}
+
 // Render one nested block ({block,data}) using the active render context. Returns
 // '' for an invalid ref, a missing template, or beyond BCMS_MAX_DEPTH (the
 // Renderer enforces depth; an unknown ctx also yields '').
@@ -50,6 +75,141 @@ function bcms_block_file(string $base, string $name): string
 function bcms_layout_file(string $base, string $name): string
 {
     return $base . '/layouts/' . $name . '.blade.php';
+}
+
+// Author-time components live at components/<ref>.blade.php (ref may be nested,
+// e.g. atoms/button). They are included by blocks via @component, never in the
+// picker and never editor-droppable.
+function bcms_component_file(string $base, string $ref): string
+{
+    return $base . '/components/' . $ref . '.blade.php';
+}
+
+// Split $s on top-level occurrences of $sep, ignoring separators inside (), [],
+// {} or quotes. $limit>0 caps the number of pieces (like explode's limit).
+function bcms_split_top_level(string $s, string $sep, int $limit = 0): array
+{
+    $out = []; $buf = ''; $depth = 0; $q = ''; $n = strlen($s); $sl = strlen($sep);
+    for ($i = 0; $i < $n; $i++) {
+        $ch = $s[$i];
+        if ($q !== '') { $buf .= $ch; if ($ch === $q && ($i === 0 || $s[$i - 1] !== '\\')) $q = ''; continue; }
+        if ($ch === '"' || $ch === "'") { $q = $ch; $buf .= $ch; continue; }
+        if (strpos('([{', $ch) !== false) { $depth++; $buf .= $ch; continue; }
+        if (strpos(')]}', $ch) !== false) { $depth--; $buf .= $ch; continue; }
+        if ($depth === 0 && ($limit === 0 || count($out) < $limit - 1) && substr($s, $i, $sl) === $sep) {
+            $out[] = $buf; $buf = ''; $i += $sl - 1; continue;
+        }
+        $buf .= $ch;
+    }
+    $out[] = $buf;
+    return $out;
+}
+
+// Parse a component props array literal ['k' => expr, ...] into [k => 'expr'],
+// where expr is the caller's raw PHP expression (a $var, $arr['k'], literal, …).
+function bcms_parse_props(string $literal): array
+{
+    $literal = trim($literal);
+    if ($literal === '' || $literal[0] !== '[' || substr($literal, -1) !== ']') return [];
+    $inner = substr($literal, 1, -1);
+    $props = [];
+    foreach (bcms_split_top_level($inner, ',') as $entry) {
+        $entry = trim($entry);
+        if ($entry === '') continue;
+        $kv = bcms_split_top_level($entry, '=>', 2);
+        if (count($kv) !== 2) continue;
+        if (preg_match('/^[\'"](\w+)[\'"]$/', trim($kv[0]), $km)) {
+            $props[$km[1]] = trim($kv[1]);
+        }
+    }
+    return $props;
+}
+
+// Matches one @component('ref'[, [props]]) include: group 1 is the ref, group 2
+// the optional props array literal (bracket-balanced via the (?2) recursion).
+// Shared by every walker below so they all agree on what an include looks like.
+const BCMS_COMPONENT_RE = '/@component\s*\(\s*[\'"]([^\'"]+)[\'"]\s*(?:,\s*(\[(?:[^\[\]]++|(?2))*\]))?\s*\)/s';
+
+// {{-- --}} doc comments are not markup: they must be stripped before scanning a
+// template for directives, or example usage written in a comment (e.g. "include
+// it with @component('x', [...])") is mistaken for a real directive. Mirrors the
+// comment strip Compiler::compileString and bcms_lint_block_source already do.
+function bcms_strip_comments(string $src): string
+{
+    return (string)preg_replace('/\{\{--.*?--\}\}/s', '', $src);
+}
+
+// Load a component's source as [markup, styles]: doc comments dropped, top-level
+// <style> blocks lifted out so callers can place them (the compiler guards them
+// behind a once-token, lint discards them — they carry no fields or props).
+function bcms_component_body(string $file): array
+{
+    $body   = bcms_strip_comments((string)file_get_contents($file));
+    $styles = [];
+    $markup = (string)preg_replace_callback(
+        '/<style\b[^>]*>.*?<\/style>/is',
+        static function ($sm) use (&$styles) { $styles[] = $sm[0]; return ''; },
+        $body
+    );
+    return [$markup, $styles];
+}
+
+// The prop names a component's markup requires: every $var it reads, minus the
+// ones its own @foreach binds locally. A caller must supply all of them —
+// components have no @defaults, so an omitted prop leaves the component's bare
+// $var spliced into the caller, where it compiles into a phantom editable field
+// on the *block* that is undefined at render. bcms_lint_component_props warns.
+function bcms_component_required_props(string $markup): array
+{
+    $bound = [];
+    if (preg_match_all('/@foreach\s*\(\s*.+?\s+as\s+\$(\w+)\s*\)/s', $markup, $bm)) {
+        $bound = $bm[1];
+    }
+    $vars = [];
+    if (preg_match_all('/\$(\w+)\b/', $markup, $vm)) {
+        $vars = $vm[1];
+    }
+    return array_values(array_diff(array_unique($vars), $bound));
+}
+
+// Expand @component('ref', [props]) includes: resolve the component file,
+// substitute each $prop token with the caller's expression, splice the markup
+// inline, and hand each extracted <style> to $onStyle. Recurses into nested
+// components; caps at BCMS_MAX_DEPTH so a cyclic include can't loop forever.
+function bcms_expand_components(string $base, string $src, callable $onStyle, int $depth = 0): string
+{
+    if ($depth > BCMS_MAX_DEPTH) return '';
+    return (string)preg_replace_callback(
+        BCMS_COMPONENT_RE,
+        static function ($m) use ($base, $onStyle, $depth) {
+            $ref = $m[1];
+            if (!bcms_valid_component_ref($ref)) return '';
+            $file = bcms_component_file($base, $ref);
+            if (!is_file($file)) return '';
+            [$markup, $styles] = bcms_component_body($file);
+
+            // Substitute props: replace each $key token with its caller expression
+            // in a single pass (longest key first so $ab isn't shadowed by $a).
+            $props = bcms_parse_props($m[2] ?? '');
+            if ($props) {
+                $keys = array_keys($props);
+                usort($keys, static fn($a, $b) => strlen($b) <=> strlen($a));
+                $alt  = implode('|', array_map(static fn($k) => preg_quote($k, '/'), $keys));
+                $markup = (string)preg_replace_callback(
+                    '/\$(' . $alt . ')\b/',
+                    static fn($vm) => $props[$vm[1]],
+                    $markup
+                );
+            }
+
+            // Recurse into nested @component includes, then prepend styles.
+            $markup = bcms_expand_components($base, $markup, $onStyle, $depth + 1);
+            $out = '';
+            foreach ($styles as $style) $out .= $onStyle($ref, $style);
+            return $out . $markup;
+        },
+        $src
+    );
 }
 
 // Available block refs, sorted: flat blocks and one level of group subfolders.
@@ -156,6 +316,29 @@ function bcms_sanitize_block_data(string $base, array $data, int $depth): array
     return $out;
 }
 
+// Absolute paths of all components a block template transitively includes, so a
+// component edit can invalidate every page that (transitively) uses it — mirroring
+// how a block edit already re-renders its pages.
+function bcms_block_component_refs(string $base, string $blockFile, array &$seen = []): array
+{
+    if (!is_file($blockFile)) return array_keys($seen);
+    // Strip doc comments first, exactly as bcms_expand_components does — a real
+    // render never sees an example @component written in a comment, so neither
+    // may the dependency walk, or an unrelated component's edit would invalidate
+    // this block and every page using it.
+    $src = bcms_strip_comments((string)file_get_contents($blockFile));
+    if (preg_match_all(BCMS_COMPONENT_RE, $src, $m)) {
+        foreach ($m[1] as $ref) {
+            if (!bcms_valid_component_ref($ref)) continue;
+            $file = bcms_component_file($base, $ref);
+            if (isset($seen[$file])) continue;
+            $seen[$file] = true;
+            bcms_block_component_refs($base, $file, $seen);
+        }
+    }
+    return array_keys($seen);
+}
+
 // Every block ref used by a doc's blocks, including nested slot children.
 function bcms_doc_block_refs(array $blocks): array
 {
@@ -176,6 +359,7 @@ function bcms_doc_block_refs(array $blocks): array
 // Render a page document to clean HTML (no editor scaffolding).
 function bcms_render_doc(Renderer $renderer, string $base, array $doc): string
 {
+    bcms_style_reset();   // per-page component-style dedup starts fresh each render
     $parts = [];
     foreach (($doc['blocks'] ?? []) as $b) {
         $name = is_array($b) ? ($b['block'] ?? '') : '';
@@ -245,10 +429,21 @@ function bcms_doc_html_stale(string $base, string $slug, array $doc): bool
     $layoutFile = bcms_layout_file($base, $layout);
     if (is_file($layoutFile) && filemtime($layoutFile) > $h) return true;
 
+    // Collect the component deps of the layout and every block into one shared
+    // $seen set, then stat each component once. The layout is walked too: the
+    // Compiler expands @component in a layout just as in a block, so a layout's
+    // components must invalidate this page's cached html the same way.
+    $seen = [];
+    bcms_block_component_refs($base, $layoutFile, $seen);
+
     foreach (array_unique(bcms_doc_block_refs($doc['blocks'] ?? [])) as $name) {
         if (!bcms_valid_block_ref($name)) continue;
         $f = bcms_block_file($base, $name);
         if (is_file($f) && filemtime($f) > $h) return true;
+        bcms_block_component_refs($base, $f, $seen);
+    }
+    foreach (array_keys($seen) as $cf) {
+        if (is_file($cf) && filemtime($cf) > $h) return true;
     }
     return false;
 }

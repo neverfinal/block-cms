@@ -1,7 +1,8 @@
 <?php
 require __DIR__ . '/lib.php';
 t_boot(__DIR__ . '/fixtures');
-$c = new Compiler(sys_get_temp_dir() . '/bcms-test-cache');
+$base = $GLOBALS['T_BASE'];
+$c = new Compiler(sys_get_temp_dir() . '/bcms-test-cache', $base);
 
 $out = $c->compileString("@inline\n<section data-block=\"x\">@slot(\$body)</section>");
 t_ok(strpos($out, '@inline') === false, '@inline stripped');

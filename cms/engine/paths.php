@@ -15,6 +15,19 @@ function bcms_valid_block_ref(string $r): bool
     return (bool)preg_match('#^[a-z0-9-]+(/[a-z0-9-]+)?$#', $r);
 }
 
+// A component reference is 1–4 slug segments joined by '/', e.g. 'atoms/button'.
+// Same guarantees as bcms_valid_slug per segment: rules out '.', '..', traversal.
+function bcms_valid_component_ref(string $r): bool
+{
+    if ($r === '' || strlen($r) > 200) return false;
+    $segs = explode('/', $r);
+    if (count($segs) > 4) return false;
+    foreach ($segs as $s) {
+        if (!bcms_valid_slug($s)) return false;
+    }
+    return true;
+}
+
 // A page path is one or more slug segments joined by '/'. The empty string is
 // the valid root path. Each segment must be a plain slug, which rules out '.',
 // '..', empty segments and any path-traversal attempt.

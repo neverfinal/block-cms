@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/lib.php';
-t_boot(dirname(__DIR__, 2));        // project root: real blocks + default layout
+t_boot(dirname(__DIR__, 2) . '/site');   // authored user-land: real blocks + default layout under site/
 require_once __DIR__ . '/../engine/lint.php';
 $base = $GLOBALS['T_BASE'];
 
@@ -9,7 +9,7 @@ $base = $GLOBALS['T_BASE'];
 // bcms_sanitize_blocks (save path) keeps a top-level group block; the renderer
 // must render it too, or the saved block silently never appears.
 // ---------------------------------------------------------------------------
-$c = new Compiler(sys_get_temp_dir() . '/bcms-rob-cache');
+$c = new Compiler(sys_get_temp_dir() . '/bcms-rob-cache', $base);
 $r = new Renderer($c, $base);
 $doc = ['layout' => 'default', 'title' => 'X', 'meta' => [], 'blocks' => [
     ['block' => 'content/headline', 'data' => ['text' => 'Toplevel group block']],
@@ -69,12 +69,54 @@ $w = bcms_lint_block_source('<div data-block="d">{{ strtoupper(date(\'Y\')) }}</
 t_ok(count(array_filter($w, fn($s) => str_contains($s, 'no $variable'))) > 0,
     'non-variable editable interpolation flagged');
 
+// Component expansion in lint: two includes of one component with DISTINCT prop
+// keys must lint clean; identical keys must flag a duplicate.
+$fx = __DIR__ . '/fixtures';
+$clean = bcms_lint_block_source((string)file_get_contents(bcms_block_file($fx, 'promo')), $fx);
+t_eq(array_filter($clean, fn($s) => str_contains($s, 'duplicate')), [], 'promo (distinct button keys) lints clean');
+
+$dupSrc = '<section data-block="d">'
+    . "@component('atoms/button', ['label' => \$cta, 'url' => \$link])"
+    . "@component('atoms/button', ['label' => \$cta, 'url' => \$link])</section>";
+$w = bcms_lint_block_source($dupSrc, $fx);
+t_ok(count(array_filter($w, fn($s) => str_contains($s, 'duplicate'))) > 0,
+    'two component includes sharing a field key are flagged as a duplicate');
+
+// An omitted prop is not inert: the component's bare $var splices into the caller
+// and compiles into a phantom editable field on the block, undefined at render.
+// Components have no @defaults, so nothing fills it in — lint is the only guard.
+$missSrc = "<section data-block=\"d\">@component('atoms/button', ['label' => \$only_text])</section>";
+$w = bcms_lint_block_source($missSrc, $fx);
+t_ok(count(array_filter($w, fn($s) => str_contains($s, "does not pass prop 'url'"))) > 0,
+    "component include omitting a prop the component reads is flagged");
+// Prove the warning describes a real defect: the leftover $url does become a field.
+$missCompiled = (new Compiler(sys_get_temp_dir() . '/bcms-miss-cache', $fx))->compileString($missSrc);
+t_contains($missCompiled, 'data-field="url"', 'omitted prop really does compile into a phantom field (what the warning predicts)');
+
+$fullSrc = "<section data-block=\"d\">@component('atoms/button', ['label' => \$t, 'url' => \$u])</section>";
+t_eq(array_filter(bcms_lint_block_source($fullSrc, $fx), fn($s) => str_contains($s, 'does not pass prop')), [],
+    'include passing every prop lints clean');
+
+// A component's own @foreach binds its item var locally — not a required prop.
+$loopSrc = "<section data-block=\"d\">@component('molecules/taglist', ['tags' => \$topics])</section>";
+t_eq(array_filter(bcms_lint_block_source($loopSrc, $fx), fn($s) => str_contains($s, 'does not pass prop')), [],
+    'loop-bound var inside a component is not mistaken for a missing prop');
+
+// An unknown ref expands to '' — the include vanishes silently, so warn.
+$badSrc = "<section data-block=\"d\">@component('atoms/nope', ['a' => \$b])</section>";
+t_ok(count(array_filter(bcms_lint_block_source($badSrc, $fx), fn($s) => str_contains($s, 'no such component'))) > 0,
+    'unknown component ref is flagged');
+
+// An example include written in a doc comment is not a real include.
+$cmtSrc = "{{-- e.g. @component('atoms/button', ['label' => \$x]) --}}<section data-block=\"d\">{{ \$h }}</section>";
+t_eq(bcms_lint_block_source($cmtSrc, $fx), [], 'example @component in a doc comment is not linted as a real include');
+
 // ---------------------------------------------------------------------------
 // 4. Every shipped block in this project lints clean (handoff regression guard:
 // if an agent later introduces a clobbering edit, this fails loudly).
 // ---------------------------------------------------------------------------
 foreach (bcms_block_names($base) as $name) {
-    $warnings = bcms_lint_block_source((string)file_get_contents(bcms_block_file($base, $name)));
+    $warnings = bcms_lint_block_source((string)file_get_contents(bcms_block_file($base, $name)), $base);
     t_ok($warnings === [], "shipped block '$name' lints clean" . ($warnings ? ' — ' . implode('; ', $warnings) : ''));
 }
 
